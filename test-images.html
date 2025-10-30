@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Test Images</title>
+    <style>
+      body {
+        padding: 20px;
+        font-family: Arial, sans-serif;
+      }
+      .test-section {
+        margin: 20px 0;
+        padding: 20px;
+        border: 2px solid #ccc;
+        border-radius: 8px;
+      }
+      img {
+        margin: 10px;
+        border: 2px solid #333;
+      }
+      .success {
+        color: green;
+        font-weight: bold;
+      }
+      .error {
+        color: red;
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>🔍 Extension Image Test</h1>
+
+    <div class="test-section">
+      <h2>Test 1: Icon 16x16</h2>
+      <p>Path: <code>assets/icon16.png</code></p>
+      <img
+        src="assets/icon16.png"
+        alt="icon16"
+        onload="this.nextElementSibling.className='success'"
+        onerror="this.nextElementSibling.className='error'"
+      />
+      <p class="">Status: Loading...</p>
+    </div>
+
+    <div class="test-section">
+      <h2>Test 2: Icon 48x48</h2>
+      <p>Path: <code>assets/icon48.png</code></p>
+      <img
+        src="assets/icon48.png"
+        alt="icon48"
+        onload="this.nextElementSibling.className='success'"
+        onerror="this.nextElementSibling.className='error'"
+      />
+      <p class="">Status: Loading...</p>
+    </div>
+
+    <div class="test-section">
+      <h2>Test 3: Icon 128x128</h2>
+      <p>Path: <code>assets/icon128.png</code></p>
+      <img
+        src="assets/icon128.png"
+        alt="icon128"
+        onload="this.nextElementSibling.className='success'"
+        onerror="this.nextElementSibling.className='error'"
+      />
+      <p class="">Status: Loading...</p>
+    </div>
+
+    <div class="test-section">
+      <h2>Test 4: Brand Logo (JPG)</h2>
+      <p>Path: <code>assets/ITArt.jpg</code></p>
+      <img
+        src="assets/ITArt.jpg"
+        alt="ITArt Logo"
+        width="200"
+        onload="this.nextElementSibling.className='success'"
+        onerror="this.nextElementSibling.className='error'"
+      />
+      <p class="">Status: Loading...</p>
+    </div>
+
+    <div class="test-section">
+      <h2>Test 5: With ./</h2>
+      <p>Path: <code>./assets/ITArt.jpg</code></p>
+      <img
+        src="./assets/ITArt.jpg"
+        alt="ITArt Logo"
+        width="200"
+        onload="this.nextElementSibling.className='success'"
+        onerror="this.nextElementSibling.className='error'"
+      />
+      <p class="">Status: Loading...</p>
+    </div>
+
+    <script>
+      console.log("Current URL:", window.location.href);
+      console.log("Testing image paths...");
+    </script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "extensionDescription": {
+    "description": "Mô tả extension",
+    "message": "ITArt - Công cụ AI tự động bình luận thông minh"
+  },
+  "extensionName": {
+    "description": "Tên extension",
+    "message": "ITArt"
+  }
+}

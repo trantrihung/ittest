@@ -1,0 +1,44 @@
+{
+  "action": {
+    "default_title": "__MSG_extensionName__"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "js": ["content.js"],
+      "matches": ["https://twitter.com/*", "https://x.com/*"],
+      "run_at": "document_end"
+    }
+  ],
+  "default_locale": "en",
+  "description": "__MSG_extensionDescription__",
+  "host_permissions": [
+    "https://twitter.com/*",
+    "https://x.com/*",
+    "https://*.ngrok.app/*",
+    "https://*.ngrok-free.app/*",
+    "http://localhost:3000/*"
+  ],
+  "icons": {
+    "128": "assets/16.png",
+    "16": "assets/48.png",
+    "48": "assets/128.png"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1maQnRHRBOEwTnK0xzTQ3ACDqGOwbnwU6sUe7BW681FG2nlU7hstG08DZtRBfNCReVLPz43w1CzqPFemRPbByD/C85p5k5OukOGVsVR4P2jyPhqxzHA0yyF/BJXbS4hwNGYmU1KLV4RPsTbXjgLZqlgmilRwLX841sUONwxUzKwmca8J9YUW9X+32WbMEN8IFoAdhRxEx2oYDJsE6ziARLL39BGlc45eoGqLafV6aOaHYMm6Y9vhXcPr6eL9nwiHF+OXQCbQj3JHQG2nDa1RWEZacNHjzCDHFjIYXgTGPn/X1K5G2i+XYqVjWqAlhHbCn9GSjHwK2eXJJWks8gtoXQIDAQAB",
+  "manifest_version": 3,
+  "name": "__MSG_extensionName__",
+  "permissions": ["activeTab", "storage", "scripting", "sidePanel"],
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "update_url": "https://clients2.google.com/service/update2/crx",
+  "version": "1.75",
+  "web_accessible_resources": [
+    {
+      "matches": ["<all_urls>"],
+      "resources": ["i18n/*", "src/i18n/*", "assets/*"]
+    }
+  ]
+}

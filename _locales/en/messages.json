@@ -1,0 +1,10 @@
+{
+  "extensionDescription": {
+    "description": "Extension description",
+    "message": "ITArt - AI-powered automated commenting tool"
+  },
+  "extensionName": {
+    "description": "Extension name",
+    "message": "ITArt"
+  }
+}

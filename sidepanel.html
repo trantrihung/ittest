@@ -1,0 +1,1798 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title data-i18n="extensionName">X Auto Comment</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          sans-serif;
+        background: #f8fafc;
+        color: #334155;
+        line-height: 1.5;
+        height: 100vh;
+        overflow-y: auto;
+      }
+
+      .container {
+        padding: 16px;
+        max-width: 100%;
+      }
+
+      .header {
+        text-align: center;
+        margin-bottom: 16px;
+        padding: 16px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        position: relative;
+      }
+
+      .header h1 {
+        font-size: 20px;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+
+      .header p {
+        font-size: 14px;
+        opacity: 0.9;
+      }
+
+      /* Compact Brand Section */
+      .brand-section {
+        background: linear-gradient(90deg, #1e40af 0%, #3b82f6 100%);
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        box-shadow: 0 2px 8px rgba(30, 64, 175, 0.15);
+        border: 1px solid rgba(59, 130, 246, 0.2);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .brand-section::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          rgba(255, 255, 255, 0.1),
+          transparent
+        );
+        animation: shine 3s ease-in-out infinite;
+      }
+
+      @keyframes shine {
+        0% {
+          left: -100%;
+        }
+        100% {
+          left: 100%;
+        }
+      }
+
+      .brand-logo-container {
+        position: relative;
+        z-index: 2;
+        flex-shrink: 0;
+      }
+
+      .brand-logo {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        object-fit: cover;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        background: rgba(255, 255, 255, 0.1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        color: white;
+      }
+
+      .brand-content {
+        flex: 1;
+        position: relative;
+        z-index: 2;
+      }
+
+      .brand-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: white;
+        margin-bottom: 2px;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      }
+
+      .brand-subtitle {
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.8);
+        margin-bottom: 4px;
+      }
+
+      .brand-disclaimer {
+        font-size: 10px;
+        color: rgba(255, 255, 255, 0.7);
+        font-style: italic;
+      }
+
+      .brand-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(255, 255, 255, 0.15);
+        color: white;
+        text-decoration: none;
+        padding: 6px 12px;
+        border-radius: 15px;
+        font-weight: 500;
+        font-size: 12px;
+        transition: all 0.2s ease;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        backdrop-filter: blur(5px);
+        flex-shrink: 0;
+        position: relative;
+        z-index: 2;
+      }
+
+      .brand-link:hover {
+        background: rgba(255, 255, 255, 0.25);
+        border-color: rgba(255, 255, 255, 0.4);
+        transform: translateY(-1px);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+      }
+
+      .brand-link:active {
+        transform: translateY(0);
+      }
+
+      .telegram-icon {
+        font-size: 14px;
+        animation: pulse 2s ease-in-out infinite;
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.1);
+        }
+      }
+
+      /* Language Selector */
+      .language-selector {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .language-button {
+        background: rgba(255, 255, 255, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        color: white;
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 12px;
+        cursor: pointer;
+        transition: all 0.2s;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        backdrop-filter: blur(10px);
+      }
+
+      .language-button:hover {
+        background: rgba(255, 255, 255, 0.3);
+        border-color: rgba(255, 255, 255, 0.5);
+      }
+
+      .language-dropdown {
+        position: absolute;
+        top: 100%;
+        center: 0;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+        z-index: 1000;
+        min-width: 140px;
+        overflow: hidden;
+        display: none;
+        margin-top: 4px;
+      }
+
+      .language-dropdown.show {
+        display: block;
+      }
+
+      .language-option {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 16px;
+        color: #374151;
+        cursor: pointer;
+        transition: background-color 0.2s;
+        font-size: 13px;
+      }
+
+      .language-option:hover {
+        background: #f3f4f6;
+      }
+
+      .language-option.active {
+        background: #667eea;
+        color: white;
+      }
+
+      .language-flag {
+        font-size: 14px;
+      }
+
+      .section {
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        border: 1px solid #e2e8f0;
+      }
+
+      .section h3 {
+        color: #1e293b;
+        font-size: 16px;
+        font-weight: 600;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .section h4 {
+        color: #475569;
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 12px;
+        margin-top: 16px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .form-group {
+        margin-bottom: 16px;
+      }
+
+      .form-group label {
+        display: block;
+        font-weight: 500;
+        margin-bottom: 6px;
+        color: #374151;
+        font-size: 14px;
+      }
+
+      .form-group input,
+      .form-group select,
+      .form-group textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border: 2px solid #e5e7eb;
+        border-radius: 8px;
+        font-size: 14px;
+        transition: border-color 0.2s, box-shadow 0.2s;
+      }
+
+      .form-group input:focus,
+      .form-group select:focus,
+      .form-group textarea:focus {
+        outline: none;
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+      }
+
+      .form-group textarea {
+        resize: vertical;
+        min-height: 100px;
+        font-family: monospace;
+        font-size: 13px;
+      }
+
+      .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .form-row-three {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 12px;
+      }
+
+      .checkbox-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .checkbox-group input[type="checkbox"] {
+        width: auto;
+        margin: 0;
+      }
+
+      .checkbox-group label {
+        margin: 0;
+        font-size: 13px;
+      }
+
+      .button-group {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .btn {
+        padding: 10px 16px;
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 40px;
+      }
+
+      .btn-primary {
+        background: #667eea;
+        color: white;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: #5a67d8;
+        transform: translateY(-1px);
+      }
+
+      .btn-secondary {
+        background: #6b7280;
+        color: white;
+      }
+
+      .btn-secondary:hover:not(:disabled) {
+        background: #4b5563;
+      }
+
+      .btn-danger {
+        background: #ef4444;
+        color: white;
+      }
+
+      .btn-danger:hover:not(:disabled) {
+        background: #dc2626;
+      }
+
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .btn-small {
+        padding: 6px 12px;
+        font-size: 12px;
+        min-height: 32px;
+      }
+
+      /* Status styles */
+      #status {
+        max-height: 200px;
+        overflow-y: auto;
+        font-size: 13px;
+        line-height: 1.4;
+      }
+
+      .status-info {
+        color: #1f2937;
+        padding: 8px 12px;
+        background: #f0f9ff;
+        border-left: 4px solid #0ea5e9;
+        margin-bottom: 8px;
+        border-radius: 0 6px 6px 0;
+      }
+
+      .status-success {
+        color: #065f46;
+        padding: 8px 12px;
+        background: #ecfdf5;
+        border-left: 4px solid #10b981;
+        margin-bottom: 8px;
+        border-radius: 0 6px 6px 0;
+      }
+
+      .status-warning {
+        color: #92400e;
+        padding: 8px 12px;
+        background: #fffbeb;
+        border-left: 4px solid #f59e0b;
+        margin-bottom: 8px;
+        border-radius: 0 6px 6px 0;
+      }
+
+      .status-error {
+        color: #991b1b;
+        padding: 8px 12px;
+        background: #fef2f2;
+        border-left: 4px solid #ef4444;
+        margin-bottom: 8px;
+        border-radius: 0 6px 6px 0;
+      }
+
+      .progress-info {
+        font-weight: 500;
+        margin-bottom: 8px;
+        color: #374151;
+      }
+
+      .progress-bar {
+        width: 100%;
+        height: 8px;
+        background: #e5e7eb;
+        border-radius: 4px;
+        overflow: hidden;
+        margin-bottom: 8px;
+      }
+
+      .progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #667eea, #764ba2);
+        transition: width 0.3s ease;
+        border-radius: 4px;
+      }
+
+      .progress-stats {
+        font-size: 12px;
+        color: #6b7280;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      /* Voice customization styles */
+      .voice-section {
+        background: #fefce8;
+        border: 2px solid #facc15;
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 20px;
+      }
+
+      .voice-section h3 {
+        color: #92400e;
+        margin-bottom: 12px;
+      }
+
+      .expandable-section {
+        margin-top: 12px;
+      }
+
+      .expand-toggle {
+        background: #f59e0b;
+        color: white;
+        border: none;
+        padding: 8px 12px;
+        border-radius: 6px;
+        font-size: 13px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: all 0.2s;
+      }
+
+      .expand-toggle:hover {
+        background: #d97706;
+      }
+
+      .expand-content {
+        margin-top: 12px;
+        display: none;
+        animation: slideDown 0.3s ease-out;
+      }
+
+      .expand-content.show {
+        display: block;
+      }
+
+      @keyframes slideDown {
+        from {
+          opacity: 0;
+          transform: translateY(-10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .voice-preset-buttons {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+
+      .preset-btn {
+        padding: 6px 12px;
+        border: 1px solid #d1d5db;
+        background: white;
+        border-radius: 6px;
+        font-size: 12px;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+
+      .preset-btn:hover {
+        background: #f3f4f6;
+        border-color: #9ca3af;
+      }
+
+      .preset-btn.active {
+        background: #667eea;
+        color: white;
+        border-color: #667eea;
+      }
+
+      .help-text {
+        font-size: 12px;
+        color: #6b7280;
+        font-style: italic;
+        margin-top: 4px;
+      }
+
+      .range-input-container {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .range-input-container input[type="range"] {
+        flex: 1;
+        width: auto;
+      }
+
+      .range-value {
+        min-width: 30px;
+        font-weight: 500;
+        color: #374151;
+      }
+
+      /* Comment Results styles */
+      .comment-result-item {
+        padding: 16px;
+        margin-bottom: 12px;
+        border-radius: 8px;
+        border-left: 4px solid;
+        background: white;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      }
+
+      .comment-result-item.success {
+        border-left-color: #22c55e;
+        background: #f0fdf4;
+      }
+
+      .comment-result-item.failed {
+        border-left-color: #ef4444;
+        background: #fef2f2;
+      }
+
+      .result-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+      }
+
+      .result-header .left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .status-icon {
+        font-size: 16px;
+      }
+
+      .post-number {
+        font-weight: 600;
+        color: #374151;
+      }
+
+      .like-status {
+        font-size: 12px;
+        color: #6b7280;
+        background: rgba(107, 114, 128, 0.1);
+        padding: 2px 6px;
+        border-radius: 4px;
+      }
+
+      .link-section,
+      .comment-section,
+      .error-section {
+        margin-bottom: 8px;
+      }
+
+      .link-section label,
+      .comment-section label,
+      .error-section label {
+        font-weight: 500;
+        color: #374151;
+        font-size: 12px;
+        display: block;
+        margin-bottom: 4px;
+      }
+
+      .link-url {
+        color: #667eea;
+        text-decoration: none;
+        font-size: 13px;
+        word-break: break-all;
+        display: block;
+        padding: 4px 8px;
+        background: rgba(102, 126, 234, 0.1);
+        border-radius: 4px;
+        transition: background-color 0.2s;
+      }
+
+      .link-url:hover {
+        background: rgba(102, 126, 234, 0.2);
+        text-decoration: underline;
+      }
+
+      .comment-text {
+        font-style: italic;
+        color: #059669;
+        background: rgba(5, 150, 105, 0.1);
+        padding: 6px 10px;
+        border-radius: 4px;
+        font-size: 13px;
+      }
+
+      .error-text {
+        color: #dc2626;
+        background: rgba(220, 38, 38, 0.1);
+        padding: 6px 10px;
+        border-radius: 4px;
+        font-size: 13px;
+      }
+
+      .section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+
+      /* Credit section styles */
+      .credit-section {
+        margin-bottom: 20px;
+      }
+
+      .credit-compact-display {
+        display: flex;
+        gap: 16px;
+        margin-bottom: 12px;
+      }
+
+      .credit-item {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        padding: 12px;
+        background: #f8fafc;
+        border-radius: 8px;
+        border-left: 3px solid #667eea;
+      }
+
+      .credit-icon {
+        font-size: 18px;
+        margin-right: 12px;
+      }
+
+      .credit-details {
+        flex: 1;
+      }
+
+      .credit-label {
+        font-size: 12px;
+        color: #64748b;
+        margin-bottom: 2px;
+      }
+
+      .credit-value {
+        font-weight: 600;
+        color: #334155;
+        font-size: 16px;
+      }
+
+      .account-info-container {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .wallet-address-container {
+        background: #f1f5f9;
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 13px;
+      }
+
+      .wallet-address-label {
+        font-size: 12px;
+        color: #64748b;
+        margin-bottom: 4px;
+      }
+
+      .wallet-address-value {
+        font-family: monospace;
+        color: #334155;
+        word-break: break-all;
+      }
+
+      .wallet-address-input {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        font-size: 13px;
+        color: #334155;
+        background: #ffffff;
+        box-sizing: border-box;
+      }
+
+      .wallet-address-input:focus {
+        outline: none;
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+      }
+
+      .no-results {
+        text-align: center;
+        color: #6b7280;
+        font-style: italic;
+        padding: 20px;
+      }
+
+      /* Post Links Table Styles */
+      .sub-section {
+        background: #f0f9ff;
+        border: 1px solid #0ea5e9;
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 16px;
+      }
+
+      .sub-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+      }
+
+      .sub-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: #0c4a6e;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .sync-toggle-compact {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .toggle-switch-small {
+        position: relative;
+        width: 36px;
+        height: 18px;
+        background: #cbd5e1;
+        border-radius: 9px;
+        cursor: pointer;
+        transition: background-color 0.3s;
+      }
+
+      .toggle-switch-small.active {
+        background: #0ea5e9;
+      }
+
+      .toggle-switch-small::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 14px;
+        height: 14px;
+        background: white;
+        border-radius: 50%;
+        transition: transform 0.3s;
+      }
+
+      .toggle-switch-small.active::after {
+        transform: translateX(18px);
+      }
+
+      .sync-stats-compact {
+        display: flex;
+        gap: 16px;
+        margin-bottom: 8px;
+        font-size: 12px;
+      }
+
+      .sync-stat-compact {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        color: #475569;
+      }
+
+      .sync-stat-compact .value {
+        font-weight: 600;
+        color: #0c4a6e;
+      }
+
+      .sync-status-compact {
+        font-size: 12px;
+        color: #64748b;
+        margin-bottom: 8px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .sync-status-compact.syncing {
+        color: #92400e;
+      }
+      .sync-status-compact.success {
+        color: #166534;
+      }
+      .sync-status-compact.error {
+        color: #991b1b;
+      }
+
+      /* Post Links Table Styles */
+      .links-table-container {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        margin-top: 12px;
+        max-height: 300px;
+        overflow-y: auto;
+      }
+
+      .links-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+
+      .links-table th {
+        background: #f1f5f9;
+        color: #475569;
+        font-weight: 600;
+        padding: 8px 12px;
+        text-align: left;
+        border-bottom: 1px solid #e2e8f0;
+        position: sticky;
+        top: 0;
+      }
+
+      .links-table td {
+        padding: 8px 12px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+      }
+
+      .links-table tr:hover {
+        background: #f8fafc;
+      }
+
+      .source-badge {
+        display: inline-block;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 500;
+      }
+
+      .source-badge.server {
+        background: #dbeafe;
+        color: #1e40af;
+      }
+
+      .source-badge.manual {
+        background: #f3f4f6;
+        color: #374151;
+      }
+
+      .link-url {
+        color: #667eea;
+        text-decoration: none;
+        max-width: 300px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        display: block;
+      }
+
+      .link-url:hover {
+        text-decoration: underline;
+      }
+
+      .remove-btn {
+        background: #fee2e2;
+        color: #991b1b;
+        border: none;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+
+      .remove-btn:hover {
+        background: #fecaca;
+      }
+
+      .remove-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .links-summary {
+        font-size: 12px;
+        color: #64748b;
+        margin-top: 8px;
+        text-align: center;
+      }
+
+      .no-links {
+        text-align: center;
+        color: #9ca3af;
+        font-style: italic;
+        padding: 20px;
+        font-size: 13px;
+      }
+
+      .add-links-form {
+        display: flex;
+        gap: 8px;
+        align-items: flex-end;
+      }
+
+      .add-links-form .form-group {
+        flex: 1;
+        margin: 0;
+      }
+
+      .add-links-form textarea {
+        min-height: 60px;
+        font-size: 13px;
+      }
+
+      .sync-controls-table {
+        display: flex;
+        gap: 4px;
+        margin-top: 8px;
+      }
+
+      /* Responsive design */
+      @media (max-width: 480px) {
+        .container {
+          padding: 12px;
+        }
+
+        .button-group {
+          flex-direction: column;
+        }
+
+        .btn {
+          width: 100%;
+          justify-content: center;
+        }
+
+        .form-row,
+        .form-row-three {
+          grid-template-columns: 1fr;
+        }
+
+        .voice-preset-buttons {
+          flex-direction: column;
+        }
+
+        .language-selector {
+          position: static;
+          justify-content: center;
+          margin-top: 12px;
+        }
+
+        /*!* Brand section mobile *!*/
+        /*.brand-section {*/
+        /*  flex-direction: column;*/
+        /*  text-align: center;*/
+        /*  gap: 12px;*/
+        /*  padding: 12px;*/
+        /*}*/
+
+        /*.brand-content {*/
+        /*  text-align: center;*/
+        /*}*/
+
+        /*.brand-disclaimer {*/
+        /*  margin-top: 4px;*/
+        /*}*/
+
+        /* Sync section */
+        .sync-stats-compact {
+          flex-direction: column;
+          gap: 4px;
+        }
+
+        .sync-controls {
+          flex-direction: column;
+        }
+
+        /* Post link table */
+        .links-table {
+          font-size: 11px;
+        }
+
+        .links-table th,
+        .links-table td {
+          padding: 6px 8px;
+        }
+
+        .link-url {
+          max-width: 150px;
+        }
+
+        .add-links-form {
+          flex-direction: column;
+        }
+      }
+
+      /* Scrollbar styling */
+      ::-webkit-scrollbar {
+        width: 6px;
+      }
+
+      ::-webkit-scrollbar-track {
+        background: #f1f5f9;
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 3px;
+      }
+
+      ::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>🔥 FlaX AI</h1>
+        <p data-i18n="extensionDescription">
+          Intelligent AI-powered commenting
+        </p>
+        <!-- Language Selector -->
+        <div class="language-selector">
+          <button type="button" class="language-button" id="languageButton">
+            <span class="language-flag" id="currentLanguageFlag">🇺🇸</span>
+            <span id="currentLanguageName">English</span>
+            <span>▼</span>
+          </button>
+          <div class="language-dropdown" id="languageDropdown">
+            <div class="language-option" data-lang="en">
+              <span class="language-flag">🇺🇸</span>
+              <span>English</span>
+            </div>
+            <div class="language-option" data-lang="vi">
+              <span class="language-flag">🇻🇳</span>
+              <span>Tiếng Việt</span>
+            </div>
+            <div class="language-option" data-lang="tr">
+              <span class="language-flag">🇹🇷</span>
+              <span>Türkçe</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Brand Recognition Section -->
+      <div class="brand-section">
+        <div class="brand-logo-container">
+          <!-- Placeholder for group logo - replace src with actual logo -->
+          <img class="brand-logo" id="brandLogo" alt="ITArt Community Logo" />
+        </div>
+
+        <div class="brand-content">
+          <div class="brand-title">ITArt Community</div>
+          <div class="brand-disclaimer" data-i18n="brand.disclaimer">
+            ⚠️ For Community Members Only
+          </div>
+        </div>
+
+        <a
+          href="https://t.me/topxitart"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="brand-link"
+        >
+          <span data-i18n="brand.joinGroup">Join Group</span>
+        </a>
+      </div>
+
+      <div class="section">
+        <h3>📊 <span data-i18n="ui.progress">Status & Progress</span></h3>
+        <div id="progress"></div>
+        <div id="status"></div>
+      </div>
+
+      <div class="section">
+        <h3>🔑 <span data-i18n="ui.apiKey">API Configuration</span></h3>
+        <div class="form-group">
+          <label for="apiKey" data-i18n="ui.apiKey">API Key:</label>
+          <input
+            type="password"
+            id="apiKey"
+            data-i18n-placeholder="placeholders.apiKey"
+          />
+        </div>
+        <div class="button-group">
+          <button
+            class="btn btn-secondary"
+            id="testApiBtn"
+            data-i18n="ui.testApi"
+          >
+            🔍 Query account
+          </button>
+        </div>
+      </div>
+
+      <div class="section credit-section">
+        <div class="section-header">
+          <h3>💰 <span data-i18n="account.availableCredits">Credits</span></h3>
+          <div class="button-group">
+            <button
+              class="btn btn-secondary btn-small"
+              id="refreshCreditBtn"
+              data-i18n="ui.refreshCredit"
+            >
+              🔄 Refresh
+            </button>
+          </div>
+        </div>
+        <div class="credit-compact-display">
+          <div class="credit-item">
+            <div class="credit-icon">📝</div>
+            <div class="credit-details">
+              <div class="credit-label" data-i18n="account.availableCredits">
+                Available Credits
+              </div>
+              <div class="credit-value" id="availableCredits">Loading...</div>
+            </div>
+          </div>
+
+          <div class="credit-item">
+            <div class="credit-icon">💼</div>
+            <div class="credit-details">
+              <div class="credit-label" data-i18n="account.walletBalance">
+                Wallet Balance
+              </div>
+              <div class="credit-value" id="walletBalance">Loading...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="account-info-container">
+          <div class="wallet-address-container">
+            <div class="wallet-address-label" data-i18n="account.tgUsername">
+              Telegram Username
+            </div>
+            <div class="wallet-address-value" id="tgUsername">Loading...</div>
+          </div>
+          <div class="wallet-address-container">
+            <div class="wallet-address-label" data-i18n="account.xUsername">
+              X Username
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center">
+              <div class="wallet-address-value" id="xUsername" style="flex: 1">
+                Loading...
+              </div>
+              <button
+                id="changeXUsername"
+                style="
+                  background: #28a745;
+                  color: white;
+                  border: none;
+                  padding: 6px 12px;
+                  border-radius: 4px;
+                  cursor: pointer;
+                  font-size: 11px;
+                "
+                data-i18n="ui.changeUsername"
+              >
+                Change Username
+              </button>
+            </div>
+          </div>
+          <div class="wallet-address-container">
+            <div class="wallet-address-label" data-i18n="account.walletAddress">
+              Payment Address (USDT-BSC):
+            </div>
+            <div class="wallet-address-value" id="walletAddress">
+              Loading...
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>⚙️ <span data-i18n="apacSettings.header">APAC Settings</span></h3>
+        <div class="sub-section">
+          <div class="sub-header">
+            <div class="sub-title">
+              ⚡
+              <span data-i18n="apacSettings.autoSubmitCmt"
+                >Auto-Submit Comment</span
+              >
+            </div>
+            <div class="sync-toggle-compact">
+              <div class="toggle-switch-small" id="submitToggle"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-section">
+          <div class="sub-header">
+            <div class="sub-title">
+              🔄 <span data-i18n="apacSettings.autoSync">Auto-Sync</span>
+            </div>
+            <div class="sync-toggle-compact">
+              <div class="toggle-switch-small" id="syncToggle"></div>
+            </div>
+          </div>
+          <div class="sync-stats-compact">
+            <div class="sync-stat-compact">
+              📥 <span data-i18n="sync.lastSync">Last sync:</span>
+              <span class="value" id="lastSync">--/--</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Post links section -->
+      <div class="section">
+        <h3>📝 <span data-i18n="ui.postLinks">Post Links</span></h3>
+
+        <!-- Server Sync Sub-section -->
+        <!--    <div class="sub-section">-->
+        <!--      <div class="sub-header">-->
+        <!--        <div class="sub-title">-->
+        <!--          🔄 <span data-i18n="sync.title">Server Sync</span>-->
+        <!--        </div>-->
+        <!--        <div class="sync-toggle-compact">-->
+        <!--          <span style="font-size: 11px; color: #64748b;" data-i18n="sync.enableSync">Auto-sync</span>-->
+        <!--          <div class="toggle-switch-small" id="syncToggle"></div>-->
+        <!--        </div>-->
+        <!--      </div>-->
+
+        <!--      <div class="sync-stats-compact">-->
+        <!--        <div class="sync-stat-compact">-->
+        <!--          📥 <span data-i18n="sync.lastSync">Last sync:</span> <span class="value" id="lastSync">&#45;&#45;/&#45;&#45;</span>-->
+        <!--        </div>-->
+        <!--      </div>-->
+        <!--    </div>-->
+
+        <!-- Manual Add Links Sub-section -->
+        <div class="sub-section">
+          <div class="sub-header">
+            <div class="sub-title">
+              📝 <span data-i18n="ui.manualLinks">Manual Add Links</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <textarea
+              id="postLinks"
+              data-i18n-placeholder="placeholders.postLinks"
+              placeholder="Enter X.com post URLs (one per line)"
+            ></textarea>
+          </div>
+          <button
+            class="btn btn-secondary"
+            id="addLinksBtn"
+            data-i18n="ui.addLinks"
+          >
+            ➕ Add Links
+          </button>
+        </div>
+
+        <!-- Links Management Table -->
+        <div class="sub-section">
+          <div class="sub-header">
+            <div class="sub-title">
+              📋 <span data-i18n="ui.linksList">Links List</span>
+            </div>
+            <div class="button-group">
+              <button
+                class="btn btn-secondary btn-small"
+                id="clearCompleted"
+                data-i18n="ui.clearCompleted"
+              >
+                🗑 Clear ✅
+              </button>
+              <button
+                class="btn btn-danger btn-small"
+                id="clearAllLink"
+                data-i18n="ui.clearAllLink"
+              >
+                🗑 Clear All
+              </button>
+            </div>
+          </div>
+
+          <div class="links-table-container">
+            <table class="links-table" id="linksTable">
+              <colgroup>
+                <col style="min-width: 80px" />
+                <col style="min-width: 160px" />
+                <col style="min-width: 100px" />
+                <col style="min-width: 80px" />
+                <col style="min-width: 60px" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th data-i18n="table.source">Source</th>
+                  <th data-i18n="table.postLink">Post Link</th>
+                  <th data-i18n="table.status">Status</th>
+                  <th data-i18n="table.credit">Credit</th>
+                  <th data-i18n="table.action">Action</th>
+                </tr>
+              </thead>
+              <tbody id="linksTableBody">
+                <!-- Links will be populated here -->
+              </tbody>
+            </table>
+
+            <div class="no-links" id="noLinksMessage" style="display: block">
+              <span data-i18n="ui.noLinksAdded"
+                >No links added yet. Add manual links or enable server
+                sync.</span
+              >
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="links-summary">
+              <span data-i18n="ui.linksSummary">Total: </span>
+              <span id="totalLinksCount">0</span> links (<span
+                id="serverLinksCount"
+                >0</span
+              >
+              server + <span id="manualLinksCount">0</span> manual)
+            </div>
+
+            <button
+              class="btn btn-secondary"
+              id="syncInstantly"
+              data-i18n="ui.syncInstantly"
+            >
+              ⚡ Sync Instantly
+            </button>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="button-group">
+          <button class="btn btn-primary" id="startBtn" data-i18n="ui.start">
+            🚀 Start Auto Comment
+          </button>
+          <button
+            class="btn btn-danger"
+            id="stopBtn"
+            disabled
+            data-i18n="ui.stop"
+          >
+            ⏹️ Stop
+          </button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>⚙️ <span data-i18n="ui.settings">Settings</span></h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="delayTime" data-i18n="ui.delayTime"
+              >Delay between posts (seconds):</label
+            >
+            <input type="number" id="delayTime" min="3" max="60" value="5" />
+          </div>
+          <div class="form-group">
+            <label for="perspective" data-i18n="ui.perspective"
+              >Perspective:</label
+            >
+            <input
+              type="text"
+              id="perspective"
+              placeholder="ex: crypto, researcher,..."
+            />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="commentStyle" data-i18n="ui.commentStyle"
+              >AI Comment Style:</label
+            >
+            <select id="commentStyle">
+              <option value="supportive" data-i18n="ui.supportive">
+                🤝 Supportive - Agreeable and encouraging
+              </option>
+              <option value="analytical" data-i18n="ui.analytical">
+                🧠 Analytical - Thoughtful insights
+              </option>
+              <option value="curious" data-i18n="ui.curious">
+                ❓ Curious - Ask relevant questions
+              </option>
+              <option value="appreciative" data-i18n="ui.appreciative">
+                🙏 Appreciative - Show gratitude
+              </option>
+              <option value="insightful" data-i18n="ui.insightful">
+                💡 Insightful - Share wisdom
+              </option>
+              <option value="encouraging" data-i18n="ui.encouraging">
+                💪 Encouraging - Motivational
+              </option>
+              <option value="constructive" data-i18n="ui.constructive">
+                🔧 Constructive - Helpful solutions
+              </option>
+              <option value="empathetic" data-i18n="ui.empathetic">
+                ❤️ Empathetic - Show compassion
+              </option>
+              <option value="random" data-i18n="ui.randomStyle">
+                🎲 Random
+              </option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="likeMode" data-i18n="ui.likeMode"
+              >Like Posts Mode:</label
+            >
+            <select id="likeMode">
+              <option value="none" data-i18n="ui.none">
+                🚫 No Like - Don't like any posts
+              </option>
+              <option value="random" data-i18n="ui.random">
+                🎲 Random Like - Like posts randomly
+              </option>
+              <option value="all" data-i18n="ui.all">
+                ❤️ Like All - Like every post
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="followMode" data-i18n="ui.followMode"
+              >Follow Mode:</label
+            >
+            <select id="followMode">
+              <option value="none" data-i18n="ui.followNone">
+                🚫 No Follow - Don't follow any posts
+              </option>
+              <option value="random" data-i18n="ui.followRandom">
+                🎲 Random Follow - Follow posts randomly
+              </option>
+              <option value="all" data-i18n="ui.followAll">
+                👥 Follow All - Follow every post author
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group" id="randomLikeGroup" style="display: none">
+          <label for="randomLikeChance" data-i18n="ui.randomLikeChance"
+            >Random like chance (%):</label
+          >
+          <input
+            type="number"
+            id="randomLikeChance"
+            min="10"
+            max="90"
+            value="50"
+          />
+        </div>
+
+        <div class="form-group" id="randomFollowGroup" style="display: none">
+          <label for="randomFollowChance" data-i18n="ui.randomFollowChance"
+            >Random follow chance (%):</label
+          >
+          <input
+            type="number"
+            id="randomFollowChance"
+            min="10"
+            max="90"
+            value="30"
+          />
+        </div>
+      </div>
+
+      <!-- Voice Customization Section -->
+      <div class="section">
+        <h3 data-i18n="ui.voiceCustomization">
+          🎭 Voice & Style Customization
+        </h3>
+        <p
+          data-i18n="ui.voiceCustomDescription"
+          style="font-size: 13px; color: #92400e; margin-bottom: 12px"
+        >
+          Fine-tune how your AI comments sound and feel. These settings control
+          the personality and writing style.
+        </p>
+
+        <!-- Voice Presets -->
+        <div class="form-group">
+          <label data-i18n="ui.voicePresets">Quick Voice Presets:</label>
+          <div class="voice-preset-buttons">
+            <button
+              type="button"
+              class="preset-btn"
+              data-preset="casual"
+              data-i18n="ui.casual"
+            >
+              😎 Casual
+            </button>
+            <button
+              type="button"
+              class="preset-btn"
+              data-preset="professional"
+              data-i18n="ui.professional"
+            >
+              💼 Professional
+            </button>
+            <button
+              type="button"
+              class="preset-btn"
+              data-preset="friendly"
+              data-i18n="ui.friendly"
+            >
+              😊 Friendly
+            </button>
+            <button
+              type="button"
+              class="preset-btn"
+              data-preset="witty"
+              data-i18n="ui.witty"
+            >
+              😏 Witty
+            </button>
+            <button
+              type="button"
+              class="preset-btn"
+              data-preset="minimal"
+              data-i18n="ui.minimal"
+            >
+              🎯 Minimal
+            </button>
+          </div>
+        </div>
+
+        <!-- Voice Rules -->
+        <h4 data-i18n="ui.voiceRules">🔧 Voice Rules</h4>
+        <div class="form-row">
+          <div class="checkbox-group">
+            <input type="checkbox" id="lowercaseOnly" />
+            <label for="lowercaseOnly" data-i18n="ui.lowercaseOnly"
+              >lowercase only style</label
+            >
+          </div>
+          <div class="checkbox-group">
+            <input type="checkbox" id="minimalPunctuation" />
+            <label for="minimalPunctuation" data-i18n="ui.minimalPunctuation"
+              >minimal punctuation</label
+            >
+          </div>
+          <div class="checkbox-group">
+            <input type="checkbox" id="useEmojis" />
+            <label for="useEmojis" data-i18n="ui.useEmojis"
+              >use emojis occasionally</label
+            >
+          </div>
+          <div class="form-group">
+            <label for="slangLevel" data-i18n="ui.slangLevel"
+              >Slang Level:</label
+            >
+            <div class="range-input-container">
+              <input type="range" id="slangLevel" min="0" max="10" value="3" />
+              <span class="range-value" id="slangLevelValue">3</span>
+            </div>
+            <div class="help-text">
+              <p data-i18n="ui.slangHelp">
+                0 = Formal, 10 = Very casual/slangy
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="hedgeStyle" data-i18n="ui.hedgeStyle">Hedge Style:</label>
+          <select id="hedgeStyle">
+            <option value="direct" data-i18n="ui.direct">
+              Direct - Confident statements
+            </option>
+            <option value="mild" data-i18n="ui.mild">
+              Mild - Some uncertainty (I think, maybe)
+            </option>
+            <option value="heavy" data-i18n="ui.heavy">
+              Heavy - Lots of hedging (probably, seems like)
+            </option>
+          </select>
+        </div>
+
+        <!-- Tone -->
+        <h4 data-i18n="ui.toneSettings">🎯 Tone (Select 1-2)</h4>
+        <div class="form-row-three">
+          <div class="checkbox-group">
+            <input type="checkbox" id="toneNatural" class="tone-checkbox" />
+            <label for="toneNatural" data-i18n="ui.natural">Natural</label>
+          </div>
+          <div class="checkbox-group">
+            <input type="checkbox" id="tonePositive" class="tone-checkbox" />
+            <label for="tonePositive" data-i18n="ui.positive">Positive</label>
+          </div>
+          <div class="checkbox-group">
+            <input type="checkbox" id="toneNonAcademic" class="tone-checkbox" />
+            <label for="toneNonAcademic" data-i18n="ui.nonAcademic"
+              >Non-academic</label
+            >
+          </div>
+        </div>
+
+        <!-- Signature Moves -->
+        <h4 data-i18n="ui.signatureMoves">✨ Signature Moves</h4>
+        <div class="form-group">
+          <label data-i18n="ui.replyPattern" for="signatureMoves"
+            >Reply Patterns (comma-separated):</label
+          >
+          <textarea
+            id="signatureMoves"
+            rows="3"
+            data-i18n-placeholder="placeholders.signatureMoves"
+          ></textarea>
+          <div data-i18n="ui.replyPatternHelp" class="help-text">
+            Define specific patterns your AI should use in replies (e.g.,
+            "reframes the point", "asks follow-up questions")
+          </div>
+        </div>
+
+        <!-- Advanced Customization -->
+        <div class="expandable-section">
+          <button type="button" class="expand-toggle" id="advancedToggle">
+            <span data-i18n="ui.advanced">Advanced (2 credits)</span>
+            <span id="toggleIcon">▼</span>
+          </button>
+          <div class="expand-content" id="advancedContent">
+            <div class="form-group">
+              <label for="customPrompt" data-i18n="ui.customPrompt"
+                >Custom Prompt Template:</label
+              >
+              <textarea
+                id="customPrompt"
+                rows="6"
+                data-i18n-placeholder="placeholders.customPrompt"
+              ></textarea>
+              <div data-i18n="ui.customPromptHelp" class="help-text">
+                Override the entire prompt template. Use {postContent}, {style},
+                {perspective} as placeholders.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="button-group">
+          <button
+            class="btn btn-secondary"
+            id="saveSettingsBtn"
+            data-i18n="ui.saveSettings"
+          >
+            💾 Save Settings
+          </button>
+          <button
+            class="btn btn-secondary"
+            id="loadSettingsBtn"
+            data-i18n="ui.loadSettings"
+          >
+            📂 Load Settings
+          </button>
+          <button
+            class="btn btn-secondary"
+            id="resetVoiceBtn"
+            data-i18n="ui.resetVoice"
+          >
+            🔄 Reset Voice to Default
+          </button>
+        </div>
+      </div>
+
+      <!--  <div class="section">-->
+      <!--    <div class="section-header">-->
+      <!--      <h3>📋 <span data-i18n="progress.progress">Processing Results</span></h3>-->
+      <!--      <div class="button-group">-->
+      <!--        <button class="btn btn-secondary btn-small" id="clearResultsBtn" data-i18n="ui.clearResults">🗑️ Clear</button>
+  <!--      </div>-->
+      <!--    </div>-->
+      <!--    <div id="results"></div>-->
+      <!--  </div>-->
+
+      <!-- Comment Results section -->
+      <div class="section">
+        <div class="section-header">
+          <h3>
+            🔗 <span data-i18n="commentResults.title">Comment Results</span>
+          </h3>
+          <div class="button-group">
+            <button
+              class="btn btn-secondary btn-small"
+              id="exportCommentResultsBtn"
+              data-i18n="ui.exportCommentResults"
+            >
+              📁 Export CSV
+            </button>
+            <button
+              class="btn btn-danger btn-small"
+              id="clearCommentResultsBtn"
+              data-i18n="ui.clearCommentResults"
+            >
+              🗑️ Clear
+            </button>
+          </div>
+        </div>
+        <div id="commentResultsList"></div>
+      </div>
+    </div>
+    <script type="module" src="./i18n/config.js"></script>
+    <script type="module" src="sidepanel.js"></script>
+    <script src="brand-logo.js"></script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "extensionDescription": {
+    "description": "Eklenti açıklaması",
+    "message": "ITArt - Yapay zeka destekli otomatik yorum aracı"
+  },
+  "extensionName": {
+    "description": "Eklenti adı",
+    "message": "ITArt"
+  }
+}
