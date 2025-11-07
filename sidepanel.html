@@ -507,10 +507,11 @@
         border-radius: 6px;
         font-size: 13px;
         cursor: pointer;
+        transition: all 0.2s;
         display: flex;
         align-items: center;
         gap: 6px;
-        transition: all 0.2s;
+        min-height: 32px;
       }
 
       .expand-toggle:hover {
@@ -983,12 +984,11 @@
         text-align: center;
       }
 
-      .no-links {
+      .no-results {
         text-align: center;
         color: #9ca3af;
         font-style: italic;
         padding: 20px;
-        font-size: 13px;
       }
 
       .add-links-form {
@@ -1114,28 +1114,6 @@
         <p data-i18n="extensionDescription">
           Intelligent AI-powered commenting
         </p>
-        <!-- Language Selector -->
-        <div class="language-selector">
-          <button type="button" class="language-button" id="languageButton">
-            <span class="language-flag" id="currentLanguageFlag">🇺🇸</span>
-            <span id="currentLanguageName">English</span>
-            <span>▼</span>
-          </button>
-          <div class="language-dropdown" id="languageDropdown">
-            <div class="language-option" data-lang="en">
-              <span class="language-flag">🇺🇸</span>
-              <span>English</span>
-            </div>
-            <div class="language-option" data-lang="vi">
-              <span class="language-flag">🇻🇳</span>
-              <span>Tiếng Việt</span>
-            </div>
-            <div class="language-option" data-lang="tr">
-              <span class="language-flag">🇹🇷</span>
-              <span>Türkçe</span>
-            </div>
-          </div>
-        </div>
       </div>
 
       <!-- Compact Brand Recognition Section -->
@@ -1439,6 +1417,109 @@
         </div>
       </div>
 
+      <!-- Create Post section -->
+      <div class="section">
+        <h3>📝 Create Post</h3>
+
+        <!-- Manual Add Links Sub-section (same as Post Links) -->
+        <div class="sub-section">
+          <div class="sub-header">
+            <div class="sub-title">📝 Manual Add Links</div>
+          </div>
+
+          <div class="form-group">
+            <textarea
+              id="createPostLinks"
+              placeholder="Enter X.com post URLs (one per line)"
+            ></textarea>
+          </div>
+          <button class="btn btn-secondary" id="addCreateLinksBtn">
+            ➕ Add Links
+          </button>
+        </div>
+
+        <!-- Links Management Table (same as Post Links) -->
+        <div class="sub-section">
+          <div class="sub-header">
+            <div class="sub-title">📋 Links List</div>
+            <div class="button-group">
+              <button
+                class="btn btn-secondary btn-small"
+                id="clearCreateCompleted"
+              >
+                🗑 Clear ✅
+              </button>
+              <button class="btn btn-danger btn-small" id="clearAllCreateLink">
+                🗑 Clear All
+              </button>
+            </div>
+          </div>
+
+          <div class="links-table-container">
+            <table class="links-table" id="createLinksTable">
+              <colgroup>
+                <col style="min-width: 80px" />
+                <col style="min-width: 160px" />
+                <col style="min-width: 100px" />
+                <col style="min-width: 80px" />
+                <col style="min-width: 60px" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>Source</th>
+                  <th>Post Link</th>
+                  <th>Status</th>
+                  <th>Credit</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="createLinksTableBody">
+                <!-- Links will be populated here -->
+              </tbody>
+            </table>
+
+            <div
+              class="no-links"
+              id="noCreateLinksMessage"
+              style="display: block"
+            >
+              No links added yet. Add manual links or enable server sync.
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="links-summary">
+              Total: <span id="totalCreateLinksCount">0</span> links (
+              <span id="serverCreateLinksCount">0</span> server +
+              <span id="manualCreateLinksCount">0</span> manual)
+            </div>
+
+            <button class="btn btn-secondary" id="createSyncInstantly">
+              ⚡ Sync Instantly
+            </button>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div
+          class="button-group"
+          style="flex-direction: column; align-items: flex-start; gap: 12px"
+        >
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button class="btn btn-primary" id="createStartBtn">
+              🚀 Start Auto Post
+            </button>
+            <button class="btn btn-danger" id="createStopBtn" disabled>
+              ⏹️ Stop
+            </button>
+          </div>
+          <div class="form-group" style="margin: 0; max-width: 220px">
+            <label for="createPostCount">Number of posts to create:</label>
+            <input type="number" id="createPostCount" min="1" value="1" />
+          </div>
+        </div>
+      </div>
+
       <div class="section">
         <h3>⚙️ <span data-i18n="ui.settings">Settings</span></h3>
         <div class="form-row">
@@ -1457,6 +1538,17 @@
               id="perspective"
               placeholder="ex: crypto, researcher,..."
             />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="linksPerBatch">Run X links/sesion:</label>
+            <input type="number" id="linksPerBatch" min="1" value="50" />
+          </div>
+          <div class="form-group">
+            <label for="restTimeMinutes">Run Y minute/sesion:</label>
+            <input type="number" id="restTimeMinutes" min="0" value="1" />
           </div>
         </div>
 
@@ -1526,6 +1618,15 @@
               <option value="all" data-i18n="ui.followAll">
                 👥 Follow All - Follow every post author
               </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="emojiMode">Emoji Mode:</label>
+            <select id="emojiMode">
+              <option value="none">🚫 None (Default)</option>
+              <option value="allow">✅ Allow Emojis</option>
+              <option value="random">🎲 Random Emojis</option>
             </select>
           </div>
         </div>
@@ -1632,12 +1733,7 @@
               >minimal punctuation</label
             >
           </div>
-          <div class="checkbox-group">
-            <input type="checkbox" id="useEmojis" />
-            <label for="useEmojis" data-i18n="ui.useEmojis"
-              >use emojis occasionally</label
-            >
-          </div>
+
           <div class="form-group">
             <label for="slangLevel" data-i18n="ui.slangLevel"
               >Slang Level:</label

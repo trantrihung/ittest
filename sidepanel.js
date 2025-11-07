@@ -7,7 +7,7 @@ import {
 } from "./i18n/config.js";
 // Server URL - Railway (Fixed URL)
 // const c = "http://localhost:3000"; // Local
-const c = "https://itart-production.up.railway.app"; // Railway
+const c = "https://compassionate-success-production.up.railway.app"; // Railway
 let i = !1,
   a = [],
   r = [],
@@ -22,7 +22,7 @@ const p = 18e5,
     casual: {
       lowercaseOnly: !0,
       minimalPunctuation: !0,
-      useEmojis: !0,
+      emojiMode: "allow", // Changed from useEmojis
       slangLevel: 7,
       hedgeStyle: "mild",
       tones: ["natural"],
@@ -32,7 +32,7 @@ const p = 18e5,
     professional: {
       lowercaseOnly: !1,
       minimalPunctuation: !1,
-      useEmojis: !1,
+      emojiMode: "none", // Changed from useEmojis
       slangLevel: 1,
       hedgeStyle: "mild",
       tones: ["natural", "non-academic"],
@@ -42,7 +42,7 @@ const p = 18e5,
     friendly: {
       lowercaseOnly: !1,
       minimalPunctuation: !1,
-      useEmojis: !0,
+      emojiMode: "allow", // Changed from useEmojis
       slangLevel: 4,
       hedgeStyle: "mild",
       tones: ["positive", "natural"],
@@ -52,7 +52,7 @@ const p = 18e5,
     witty: {
       lowercaseOnly: !0,
       minimalPunctuation: !0,
-      useEmojis: !1,
+      emojiMode: "none", // Changed from useEmojis
       slangLevel: 6,
       hedgeStyle: "direct",
       tones: ["natural"],
@@ -62,7 +62,7 @@ const p = 18e5,
     minimal: {
       lowercaseOnly: !0,
       minimalPunctuation: !0,
-      useEmojis: !1,
+      emojiMode: "none", // Changed from useEmojis
       slangLevel: 2,
       hedgeStyle: "direct",
       tones: ["natural"],
@@ -80,7 +80,6 @@ function f() {
     }),
     y(),
     Q(),
-    k(),
     x();
 }
 function y() {
@@ -103,25 +102,17 @@ function y() {
     (o.options[1].text = e("ui.mild")),
     (o.options[2].text = e("ui.heavy"));
 }
-function k() {
-  const e = document.getElementById("currentLanguageFlag"),
-    n = document.getElementById("currentLanguageName"),
-    o = void 0,
-    s = void 0,
-    c = {
-      en: { name: "English", flag: "🇺🇸" },
-      vi: { name: "Tiếng Việt", flag: "🇻🇳" },
-      tr: { name: "Türkçe", flag: "🇹🇷" },
-    }[t()];
-  (e.textContent = c.flag), (n.textContent = c.name);
-}
+
 function h() {
   (document.getElementById("delayTime").value = "5"),
-    (document.getElementById("commentStyle").value = "supportive"),
+    (document.getElementById("commentStyle").value = "analytical"),
     (document.getElementById("likeMode").value = "none"),
     (document.getElementById("followMode").value = "none"),
+    (document.getElementById("emojiMode").value = "none"), // New
     (document.getElementById("randomLikeChance").value = "50"),
     (document.getElementById("randomFollowChance").value = "30"),
+    (document.getElementById("linksPerBatch").value = "50"),
+    (document.getElementById("restTimeMinutes").value = "1"),
     w(),
     // Auto-fill saved data với delay để đảm bảo DOM sẵn sàng
     setTimeout(() => {
@@ -136,6 +127,23 @@ function h() {
     (n.title = e("errors.apiKeyInvalid", {
       defaultValue: "API Key is not verified. Please test it first.",
     }));
+
+  // Load persisted isApiVerified status
+  chrome.storage.local.get(["isApiVerified"], function (result) {
+    if (result.isApiVerified !== undefined) {
+      isApiVerified = result.isApiVerified;
+      if (isApiVerified) {
+        n.disabled = false;
+        n.title = "Ready to start auto commenting";
+        H(e("status_apiVerifiedLoaded"), "info"); // New status message
+      } else {
+        n.disabled = true;
+        n.title = e("errors.apiKeyInvalid", {
+          defaultValue: "API Key is not verified. Please test it first.",
+        });
+      }
+    }
+  });
 }
 
 // Helper function: Lấy username từ localStorage (check hạn 1 ngày)
@@ -148,26 +156,13 @@ function getValidXUsername() {
     const usernameData = JSON.parse(savedData);
 
     // Check có đúng format không
-    if (!usernameData.username || !usernameData.timestamp) {
+    if (!usernameData.username) {
       console.log("⚠️ Invalid username data format, clearing...");
       localStorage.removeItem("xUsername");
       return null;
     }
 
-    // Check hạn 1 ngày (24 giờ = 86400000 ms)
-    const ONE_DAY = 24 * 60 * 60 * 1000;
-    const now = Date.now();
-    const age = now - usernameData.timestamp;
-
-    if (age > ONE_DAY) {
-      console.log("⏰ Username expired (older than 1 day), clearing...");
-      localStorage.removeItem("xUsername");
-      return null;
-    }
-
-    console.log(
-      `✅ Username valid (age: ${Math.floor(age / 1000 / 60 / 60)} hours)`
-    );
+    console.log(`✅ Username valid`);
     return usernameData.username;
   } catch (error) {
     // Nếu parse lỗi (có thể data cũ không phải JSON)
@@ -184,7 +179,7 @@ function loadSavedData() {
     document.getElementById("apiKey").value = savedApiKey;
   }
 
-  // Auto-fill X Username vào div (check hạn 1 ngày)
+  // Auto-fill X Username vào div
   const savedXUsername = getValidXUsername();
   if (savedXUsername) {
     const xUsernameElement = document.getElementById("xUsername");
@@ -244,7 +239,7 @@ async function detectXUsername(continueAutoComment = false) {
     H("🔍 Đang mở x.com để detect X Username...", "info");
 
     // Mở tab x.com
-    const tab = await chrome.tabs.create({ url: "https://x.com" });
+    const tab = await chrome.tabs.create({ url: "https://x.com/home" });
 
     // Đợi tab load xong
     await new Promise((resolve) => {
@@ -297,12 +292,8 @@ async function detectXUsername(continueAutoComment = false) {
     if (results[0].result.success) {
       const username = results[0].result.username;
 
-      // Lưu vào localStorage KÈM TIMESTAMP (hạn 1 ngày)
-      const usernameData = {
-        username: username,
-        timestamp: Date.now(), // Lưu thời gian hiện tại
-      };
-      localStorage.setItem("xUsername", JSON.stringify(usernameData));
+      // Lưu vào localStorage
+      localStorage.setItem("xUsername", JSON.stringify({ username: username }));
 
       // Cập nhật UI
       document.getElementById("xUsername").textContent = username;
@@ -328,46 +319,68 @@ async function detectXUsername(continueAutoComment = false) {
 function w() {
   (document.getElementById("lowercaseOnly").checked = !1),
     (document.getElementById("minimalPunctuation").checked = !1),
-    (document.getElementById("useEmojis").checked = !1),
-    (document.getElementById("slangLevel").value = "3"),
-    (document.getElementById("slangLevelValue").textContent = "3"),
+    (document.getElementById("slangLevel").value = "2"),
+    (document.getElementById("slangLevelValue").textContent = "2"),
     (document.getElementById("hedgeStyle").value = "mild"),
     (document.getElementById("toneNatural").checked = !0),
     (document.getElementById("tonePositive").checked = !1),
     (document.getElementById("toneNonAcademic").checked = !1),
-    (document.getElementById("signatureMoves").value = e(
-      "placeholders.signatureMoves"
-    ));
+    (document.getElementById("signatureMoves").value = ""),
+    (document.getElementById("customPrompt").value = `
+    You are simulating natural human engagement on X (formerly Twitter).
+    Goal:
+Generate a SHORT, HUMAN-SOUNDING reply (1–3 sentences max) to the post below.
+The comment must sound spontaneous, not templated, not robotic, and never repeated.
+It should feel like a real person’s off-the-cuff thought.
+    Step 1: Analyze the Post.
+
+- Read the post content below and determine its main topic, sentiment, and emotional tone.
+  Post Content: """{postContent}"""
+
+Step 2: Define a Persona.
+
+- Choose a persona that naturally fits the post (examples: seasoned crypto investor, curious tech student, supportive community member, skeptical analyst).
+- If a perspective is provided (“{perspective}”), follow it strictly.
+
+Step 3: Adopt the Persona and Draft a Comment.
+
+- Tone: {style}, conversational, human-like.
+- Reflect the post’s emotion and your chosen persona’s tone.
+- Use natural phrasing, *as if typed quickly on a phone*.
+- You can:
+  • ask a small question, OR
+  • react emotionally, OR
+  • share a mini opinion or short take.
+- Avoid generic phrases like “interesting point”, “this is great”, “nice post”, etc.
+- Avoid starting comments with the same few words repeatedly across replies.
+- Optionally use light filler words ("honestly", "tbh", "idk", "wow", "lowkey", "fr") **but only if they fit naturally**.
+- Occasional natural emoji allowed inline (e.g., “crazy fast ⚡”, “makes sense tho 🤔”) — never spam them.
+- {emojiInstruction}
+
+Step 4: Ensure Natural Diversity.
+
+- Vary sentence structure, tone, and opening style.
+- Randomly use interjections like “Honestly,” “Hmm,” “Tbh,” “You know,”.
+- Mix casual and thoughtful expressions slightly.
+- use slang, abbreviations or misspellings to sound like real people
+
+
+Step 5: Add Emotional Nuance.
+
+- Reflect light emotions matching the post (curiosity, optimism, doubt, empathy).
+- Keep it subtle, no exaggeration.
+
+Step 6: Immerse in Persona Context.
+
+- Imagine what situation the persona is in when replying (scrolling feed, reacting quickly, etc.).
+- Let that context subtly influence tone and phrasing.
+
+Your final output should ONLY be the comment text.
+Do NOT explain reasoning. Now, generate one human-like, spontaneous comment for the post above.`);
 }
-function b() {
-  const e = void 0;
-  document.getElementById("languageDropdown").classList.toggle("show");
-}
-function L(e) {
-  const n = document.getElementById("languageButton"),
-    t = document.getElementById("languageDropdown");
-  n.contains(e.target) || t.contains(e.target) || t.classList.remove("show");
-}
-async function $() {
-  const t = document.getElementById("languageDropdown"),
-    s = document.querySelectorAll(".language-option"),
-    c = this.dataset.lang,
-    i = o.find((e) => e.code === c) || o[0];
-  s.forEach((e) => e.classList.remove("active")),
-    this.classList.add("active"),
-    t.classList.remove("show"),
-    await n(c),
-    f(),
-    N(),
-    H(e("status.changeLanguage", { flag: i.flag, name: i.name }), "success");
-}
+
 function S() {
   console.log("SidePanel initialized"),
-    document.getElementById("languageButton").addEventListener("click", b),
-    document.querySelectorAll(".language-option").forEach((e) => {
-      e.addEventListener("click", $);
-    }),
-    document.addEventListener("click", L),
     document.getElementById("startBtn").addEventListener("click", j),
     document.getElementById("stopBtn").addEventListener("click", O),
     document.getElementById("addLinksBtn").addEventListener("click", R),
@@ -387,6 +400,98 @@ function S() {
     document.getElementById("resetVoiceBtn").addEventListener("click", U),
     document.getElementById("clearAllLink").addEventListener("click", Y),
     document.getElementById("clearCompleted").addEventListener("click", Z),
+    // Create Post section bindings
+    document
+      .getElementById("addCreateLinksBtn")
+      .addEventListener("click", () => {
+        const linksTextArea = document.getElementById("createPostLinks");
+        const tableBody = document.getElementById("createLinksTableBody");
+        const noLinksMessage = document.getElementById("noCreateLinksMessage");
+        const linksTable = document.getElementById("createLinksTable");
+        const totalCountEl = document.getElementById("totalCreateLinksCount");
+        const manualCountEl = document.getElementById("manualCreateLinksCount");
+
+        const links = linksTextArea.value
+          .trim()
+          .split("")
+          .filter((link) => link.trim() !== "" && ne(link));
+
+        if (links.length === 0) {
+          H("Please enter valid X.com post URLs.", "warning");
+          return;
+        }
+
+        linksTable.style.display = "table";
+        noLinksMessage.style.display = "none";
+
+        let addedCount = 0;
+        links.forEach((link) => {
+          const existingLinks = Array.from(
+            tableBody.querySelectorAll(".link-url")
+          ).map((a) => a.href);
+          if (!existingLinks.includes(link)) {
+            const row = tableBody.insertRow();
+            row.dataset.link = link;
+            row.innerHTML = `
+              <td><span class="source-badge manual">Manual</span></td>
+              <td><a href="${link}" target="_blank" class="link-url" title="${link}">${
+              link.length > 50 ? link.substring(0, 50) + "..." : link
+            }</a></td>
+              <td>⏳ Pending</td>
+              <td>1</td>
+              <td><button class="remove-btn" title="Remove">🗑️</button></td>
+            `;
+            row.querySelector(".remove-btn").addEventListener("click", (e) => {
+              e.stopPropagation();
+              row.remove();
+              totalCountEl.textContent = tableBody.rows.length;
+              manualCountEl.textContent = tableBody.rows.length;
+              if (tableBody.rows.length === 0) {
+                linksTable.style.display = "none";
+                noLinksMessage.style.display = "block";
+              }
+            });
+            addedCount++;
+          }
+        });
+
+        totalCountEl.textContent = tableBody.rows.length;
+        manualCountEl.textContent = tableBody.rows.length;
+        linksTextArea.value = "";
+        if (addedCount > 0)
+          H(`Added ${addedCount} new link(s) to Create Post list.`, "success");
+      }),
+    document
+      .getElementById("clearAllCreateLink")
+      .addEventListener("click", () => {
+        const tableBody = document.getElementById("createLinksTableBody");
+        if (
+          tableBody.rows.length > 0 &&
+          confirm(
+            "Are you sure you want to clear all links in the 'Create Post' list?"
+          )
+        ) {
+          tableBody.innerHTML = "";
+          document.getElementById("totalCreateLinksCount").textContent = 0;
+          document.getElementById("manualCreateLinksCount").textContent = 0;
+          document.getElementById("noCreateLinksMessage").style.display =
+            "block";
+          document.getElementById("createLinksTable").style.display = "none";
+          H("All links cleared from 'Create Post' list.", "info");
+        }
+      }),
+    document.getElementById("createStartBtn") &&
+      document.getElementById("createStartBtn").addEventListener("click", le),
+    document.getElementById("createStopBtn") &&
+      document.getElementById("createStopBtn").addEventListener("click", () => {
+        if (isCreatingPosts) {
+          isCreatingPosts = !1;
+          H(
+            "⏹️ Stop signal sent. The process will halt after the current link.",
+            "warning"
+          );
+        }
+      }),
     document
       .getElementById("changeXUsername")
       .addEventListener("click", async () => {
@@ -421,6 +526,7 @@ function S() {
               defaultValue: "Settings changed. Please re-test API Key.",
             }
           ));
+        chrome.storage.local.set({ isApiVerified: false }); // Persist verification status
 
         (document.getElementById("slangLevelValue").textContent = this.value),
           N();
@@ -457,10 +563,10 @@ function S() {
     "commentStyle",
     "perspective",
     "likeMode",
+    "emojiMode", // New
     "randomLikeChance",
     "lowercaseOnly",
     "minimalPunctuation",
-    "useEmojis",
     "hedgeStyle",
     "toneNatural",
     "tonePositive",
@@ -476,7 +582,8 @@ function S() {
         // Khi người dùng thay đổi API key, reset trạng thái xác thực
         "apiKey" === e &&
           ((isApiVerified = !1),
-          (document.getElementById("startBtn").disabled = !0));
+          (document.getElementById("startBtn").disabled = !0),
+          chrome.storage.local.set({ isApiVerified: false })); // Persist verification status
       }));
   }),
     console.log("Event listeners setup complete");
@@ -548,8 +655,9 @@ async function T() {
   }
 }
 function R() {
-  const n = document.getElementById("postLinks"),
-    t = n.value.trim();
+  const n = document.getElementById("postLinks");
+  H(`[DEBUG] Input: [${n.value}]`, "info");
+  const t = n.value.trim();
   if (!t) return H(e("errors.noPostLinks"), "error"), void 0;
   const o = t
     .split("\n")
@@ -652,7 +760,7 @@ function K(n) {
     ((document.getElementById("lowercaseOnly").checked = t.lowercaseOnly),
     (document.getElementById("minimalPunctuation").checked =
       t.minimalPunctuation),
-    (document.getElementById("useEmojis").checked = t.useEmojis),
+    (document.getElementById("emojiMode").value = t.emojiMode || "none"), // New
     (document.getElementById("slangLevel").value = t.slangLevel),
     (document.getElementById("slangLevelValue").textContent = t.slangLevel),
     (document.getElementById("hedgeStyle").value = t.hedgeStyle),
@@ -689,7 +797,7 @@ function _() {
         lowercase_only: document.getElementById("lowercaseOnly").checked,
         minimal_punctuation:
           document.getElementById("minimalPunctuation").checked,
-        use_emojis: document.getElementById("useEmojis").checked,
+        // use_emojis is now handled in handleStartClick
         slang_level: parseInt(document.getElementById("slangLevel").value),
         hedge_style: document.getElementById("hedgeStyle").value,
       },
@@ -738,58 +846,68 @@ async function j(skipUsernameCheck = false) {
 
   console.log("✅ Using valid X Username:", savedXUsername);
 
-  const t = void 0;
   if (Number(document.getElementById("availableCredits").textContent) < 1)
     return H(e("errors.noCredits"), "error"), void 0;
   const o = document.getElementById("apiKey").value.trim();
   if (!o) return H(e("errors.noApiKey"), "error"), void 0;
-  te();
-  const s = r.filter((e) => "pending" === e.status);
-  if (0 === s.length)
+
+  te(); // resetFailedLinks
+
+  // Get pending links
+  const pendingLinks = r
+    .filter((e) => "pending" === e.status)
+    .map((e) => ({ url: e.url, source: e.source }));
+
+  if (0 === pendingLinks.length)
     return H("⚠️ No pending links to process", "warning"), void 0;
+
   const c = document.getElementById("commentStyle"),
     a = parseInt(document.getElementById("delayTime").value) || 5,
     u = c.value || "supportive",
     l = c.options[c.selectedIndex].textContent,
-    d = document.getElementById("perspective").value || "crypto",
-    m = document.getElementById("likeMode").value || "none",
-    g = parseInt(document.getElementById("randomLikeChance").value) || 50,
+    d = document.getElementById("perspective").value || "",
+    m = document.getElementById("likeMode").value || "none";
+  const g = parseInt(document.getElementById("randomLikeChance").value) || 50,
     p = _();
-  (i = !0),
-    I(!0),
-    H(
-      `🚀 Starting continuous auto-comment mode with ${s.length} pending links. Style: ${l}`,
-      "info"
-    ),
-    B();
+
+  const linksPerBatch =
+    parseInt(document.getElementById("linksPerBatch").value) || 50;
+  const restTimeMinutes =
+    parseInt(document.getElementById("restTimeMinutes").value) || 1;
   const followModeValue = document.getElementById("followMode").value || "none";
+  const emojiModeValue = document.getElementById("emojiMode").value || "none"; // Get emojiMode
   const randomFollowChanceValue =
     parseInt(document.getElementById("randomFollowChance").value) || 30;
 
-  console.log("🔍 DEBUG: Follow Mode Settings:", {
-    followMode: followModeValue,
-    randomFollowChance: randomFollowChanceValue,
-    followModeElement: document.getElementById("followMode"),
-    followModeElementValue: document.getElementById("followMode").value,
-  });
+  (i = !0),
+    I(!0),
+    H(
+      `🚀 Starting continuous auto-comment mode with ${pendingLinks.length} pending links. Style: ${l}`,
+      "info"
+    );
 
+  // Send a SINGLE message with all data
   chrome.runtime.sendMessage({
     action: "startAutoComment",
+    links: pendingLinks, // Send links with the start command
     data: {
       apiKey: o,
       delayTime: a,
       commentStyle: u,
       perspective: d,
       likeMode: m,
+      emojiMode: emojiModeValue, // Add this
       followMode: followModeValue,
       randomLikeChance: g,
       randomFollowChance: randomFollowChanceValue,
       voiceSettings: p,
-      xUsername: savedXUsername, // Dùng username đã validate từ localStorage
+      xUsername: savedXUsername,
+      linksPerBatch: linksPerBatch,
+      restTimeMinutes: restTimeMinutes,
     },
-  }),
-    se(),
-    console.log("Started continuous auto comment process");
+  });
+
+  se(), console.log("Started continuous auto comment process");
 }
 function O() {
   if (!i) return H(e("errors.noProcess"), "warning"), void 0;
@@ -811,15 +929,16 @@ function I(e) {
     (document.getElementById("commentStyle").disabled = e),
     (document.getElementById("perspective").disabled = e),
     (document.getElementById("likeMode").disabled = e),
+    (document.getElementById("emojiMode").disabled = e), // New
     (document.getElementById("randomLikeChance").disabled = e),
     (document.getElementById("followMode").disabled = e),
     (document.getElementById("randomFollowChance").disabled = e),
-    (document.getElementById("languageButton").disabled = e),
+    (document.getElementById("linksPerBatch").disabled = e),
+    (document.getElementById("restTimeMinutes").disabled = e),
     (document.getElementById("clearAllLink").disabled = e),
     (document.getElementById("clearCompleted").disabled = e),
     (document.getElementById("lowercaseOnly").disabled = e),
     (document.getElementById("minimalPunctuation").disabled = e),
-    (document.getElementById("useEmojis").disabled = e),
     (document.getElementById("slangLevel").disabled = e),
     (document.getElementById("hedgeStyle").disabled = e),
     document
@@ -836,10 +955,13 @@ function N() {
     commentStyle: document.getElementById("commentStyle").value,
     perspective: document.getElementById("perspective").value,
     likeMode: document.getElementById("likeMode").value,
+    emojiMode: document.getElementById("emojiMode").value, // New
     followMode: document.getElementById("followMode").value,
     randomLikeChance: document.getElementById("randomLikeChance").value,
     randomFollowChance: document.getElementById("randomFollowChance").value,
-    language: t(),
+    linksPerBatch: document.getElementById("linksPerBatch").value,
+    restTimeMinutes: document.getElementById("restTimeMinutes").value,
+    language: "en",
     voiceSettings: _(),
     serverSyncEnabled: l,
     autoSubmitEnabled: g,
@@ -849,7 +971,7 @@ function N() {
   chrome.storage.local.set({ autoCommentSettings: e });
 }
 async function D() {
-  return new Promise((e) => {
+  return new Promise((resolve) => {
     chrome.storage.local.get(["autoCommentSettings"], function (e) {
       if (e.autoCommentSettings) {
         const t = e.autoCommentSettings;
@@ -863,6 +985,8 @@ async function D() {
             (document.getElementById("perspective").value = t.perspective),
           t.likeMode &&
             (document.getElementById("likeMode").value = t.likeMode),
+          t.emojiMode &&
+            (document.getElementById("emojiMode").value = t.emojiMode), // New
           t.followMode &&
             (document.getElementById("followMode").value = t.followMode),
           t.randomLikeChance &&
@@ -871,11 +995,12 @@ async function D() {
           t.randomFollowChance &&
             (document.getElementById("randomFollowChance").value =
               t.randomFollowChance),
-          t.language &&
-            n(t.language).then(() => {
-              f();
-            }),
-          t.voiceSettings && V(t.voiceSettings),
+          t.linksPerBatch &&
+            (document.getElementById("linksPerBatch").value = t.linksPerBatch),
+          t.restTimeMinutes &&
+            (document.getElementById("restTimeMinutes").value =
+              t.restTimeMinutes),
+          t.voiceSettings ? V(t.voiceSettings) : w(),
           t.serverSyncEnabled)
         ) {
           l = t.serverSyncEnabled;
@@ -898,9 +1023,11 @@ async function D() {
         o && o.dispatchEvent(new Event("change"));
         const p = document.getElementById("followMode");
         p && p.dispatchEvent(new Event("change"));
+      } else {
+        w();
       }
-    }),
-      e();
+      resolve();
+    });
   });
 }
 function V(e) {
@@ -910,7 +1037,7 @@ function V(e) {
       n.lowercase_only || !1),
     (document.getElementById("minimalPunctuation").checked =
       n.minimal_punctuation || !1),
-    (document.getElementById("useEmojis").checked = n.use_emojis || !1),
+    // useEmojis is deprecated
     (document.getElementById("slangLevel").value = n.slang_level || 3),
     (document.getElementById("slangLevelValue").textContent =
       n.slang_level || 3),
@@ -940,10 +1067,13 @@ function F() {
       perspective: document.getElementById("perspective").value,
       postLinks: document.getElementById("postLinks").value,
       likeMode: document.getElementById("likeMode").value,
+      emojiMode: document.getElementById("emojiMode").value, // New
       followMode: document.getElementById("followMode").value,
       randomLikeChance: document.getElementById("randomLikeChance").value,
       randomFollowChance: document.getElementById("randomFollowChance").value,
-      language: t(),
+      linksPerBatch: document.getElementById("linksPerBatch").value,
+      restTimeMinutes: document.getElementById("restTimeMinutes").value,
+      language: "en",
       voiceSettings: _(),
       serverSyncEnabled: l,
       autoSubmitEnabled: g,
@@ -981,6 +1111,8 @@ function G() {
               (document.getElementById("postLinks").value = o.postLinks),
             o.likeMode &&
               (document.getElementById("likeMode").value = o.likeMode),
+            o.emojiMode &&
+              (document.getElementById("emojiMode").value = o.emojiMode), // New
             o.followMode &&
               (document.getElementById("followMode").value = o.followMode),
             o.randomLikeChance &&
@@ -989,10 +1121,12 @@ function G() {
             o.randomFollowChance &&
               (document.getElementById("randomFollowChance").value =
                 o.randomFollowChance),
-            o.language &&
-              n(o.language).then(() => {
-                f();
-              }),
+            o.linksPerBatch &&
+              (document.getElementById("linksPerBatch").value =
+                o.linksPerBatch),
+            o.restTimeMinutes &&
+              (document.getElementById("restTimeMinutes").value =
+                o.restTimeMinutes),
             o.voiceSettings && V(o.voiceSettings),
             void 0 !== o.serverSyncEnabled)
           ) {
@@ -1059,6 +1193,7 @@ async function J(n = !1) {
       (isApiVerified = !0),
         (o.disabled = !1),
         (o.title = "Ready to start auto commenting");
+      chrome.storage.local.set({ isApiVerified: true }); // Persist verification status
       (document.getElementById("availableCredits").textContent =
         credits.toString()),
         (document.getElementById("walletBalance").textContent =
@@ -1072,9 +1207,11 @@ async function J(n = !1) {
         (document.getElementById("startBtn").disabled = !0),
         (document.getElementById("startBtn").title = e("errors.apiKeyInvalid"));
       H(e("errors.refreshError", { error: `(${n.status}) ${t}` }), "error");
+      chrome.storage.local.set({ isApiVerified: false }); // Persist verification status
     }
   } catch (n) {
     H(e("errors.refreshError", { error: n.message }), "error");
+    chrome.storage.local.set({ isApiVerified: false }); // Persist verification status
   }
 }
 async function q(n = !1) {
@@ -1109,6 +1246,7 @@ async function q(n = !1) {
 
         // Lưu fake API key vào localStorage để auto-fill lần sau
         localStorage.setItem("fakeApiKey", t);
+        chrome.storage.local.set({ isApiVerified: true }); // Persist verification status
 
         // Cập nhật thông tin user
         const { credits, balance, walletAddress, tgUsername, xUsername } =
@@ -1128,6 +1266,7 @@ async function q(n = !1) {
           e("errors.apiError", { status: 400, error: testData.message }),
           "error"
         );
+        chrome.storage.local.set({ isApiVerified: false }); // Persist verification status
       }
     } else {
       const errorData = await testResponse
@@ -1143,6 +1282,7 @@ async function q(n = !1) {
   } catch (n) {
     o.title = e("errors.apiKeyInvalid");
     H(e("errors.connectionError", { error: n.message }), "error");
+    chrome.storage.local.set({ isApiVerified: false }); // Persist verification status
   }
 }
 async function z(e, n) {
@@ -1168,12 +1308,12 @@ async function z(e, n) {
 function H(e, n = "info") {
   const t = document.getElementById("status"),
     o = new Date().toLocaleTimeString();
-  t.innerHTML =
+  t.innerHTML = t.innerHTML =
     `
-  <div class="status-${n}">
-    <strong>[${o}]</strong> ${e.replace(/\n/g, "<br>")}
-  </div>
-` + t.innerHTML;
+    <div class="status-${n}">
+      <strong>[${o}]</strong> ${e.replace(/\n/g, "<br>")}
+    </div>
+  ` + t.innerHTML;
   const s = t.querySelectorAll("div");
   if (s.length > 20) for (let e = 20; e < s.length; e++) s[e].remove();
   console.log(`[${o}] ${e}`);
@@ -1327,7 +1467,7 @@ function ee() {
       ]),
     ]
       .map((e) => e.map((e) => `"${e}"`).join(","))
-      .join("\n"),
+      .join(""),
     t = new Blob([n], { type: "text/csv;charset=utf-8;" }),
     o = document.createElement("a"),
     s = URL.createObjectURL(t);
@@ -1341,6 +1481,102 @@ function ee() {
     o.click(),
     document.body.removeChild(o),
     H(e("status.resultsExported"), "success");
+}
+let isCreatingPosts = !1;
+// ===== Create Post (Docs) =====
+async function le() {
+  if (isCreatingPosts)
+    return H("A post creation process is already running.", "warning");
+
+  const fakeKey = document.getElementById("apiKey").value.trim();
+  if (!fakeKey) return H(e("errors.noApiKey"), "error");
+
+  const tableBody = document.getElementById("createLinksTableBody");
+  const rows = Array.from(tableBody.rows).filter((row) =>
+    row.cells[2].textContent.includes("Pending")
+  );
+
+  if (rows.length === 0) {
+    return H("No pending links in the list to process.", "warning");
+  }
+
+  isCreatingPosts = !0;
+  document.getElementById("createStartBtn").disabled = !0;
+  document.getElementById("createStopBtn").disabled = !1;
+  H(`🚀 Starting post creation for ${rows.length} link(s)...`, "info");
+
+  const count = parseInt(document.getElementById("createPostCount").value) || 1;
+  const delay =
+    parseInt(document.getElementById("delayTime").value) * 1000 || 5000;
+
+  for (const row of rows) {
+    if (!isCreatingPosts) {
+      H("⏹️ Post creation process stopped by user.", "info");
+      break;
+    }
+
+    const url = row.querySelector(".link-url").href;
+    const statusCell = row.cells[2];
+
+    try {
+      statusCell.innerHTML = "🔄 Processing...";
+      H(`Processing link: ${url}`, "info");
+
+      const resp = await fetch(`${c}/api/generatePostsFromDocs`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": fakeKey,
+          "ngrok-skip-browser-warning": "true",
+        },
+        body: JSON.stringify({
+          url: url,
+          postCount: count,
+          language: t(),
+          tone: "natural",
+        }),
+      });
+
+      if (!resp.ok) {
+        const errorText = await resp.text().catch(() => "Unknown server error");
+        throw new Error(`(${resp.status}) ${errorText}`);
+      }
+
+      const data = await resp.json();
+      const posts = data?.data?.posts || [];
+
+      if (!posts.length) {
+        throw new Error("API returned no posts.");
+      }
+
+      statusCell.innerHTML = "✅ Completed";
+      H(
+        `✅ Generated ${posts.length} post(s) for ${url}. Opening tabs...`,
+        "success"
+      );
+
+      posts.forEach((p, index) => {
+        setTimeout(() => {
+          const intent = `https://twitter.com/intent/tweet?text=${encodeURIComponent(
+            p.text
+          )}`;
+          window.open(intent, "_blank");
+        }, index * 200);
+      });
+    } catch (err) {
+      statusCell.innerHTML = "❌ Failed";
+      H(`❌ Failed to process ${url}: ${err.message}`, "error");
+    }
+
+    if (rows.indexOf(row) < rows.length - 1) {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+
+  isCreatingPosts = !1;
+  document.getElementById("createStartBtn").disabled = !1;
+  document.getElementById("createStopBtn").disabled = !0;
+  H("✨ Post creation process finished.", "info");
 }
 function ne(e) {
   try {
@@ -1380,6 +1616,19 @@ document.addEventListener("DOMContentLoaded", async function () {
             n.progress.failed
           ),
         n.commentResults && ((a = n.commentResults), Q());
+
+      // Check for end states to re-enable the UI
+      const endStates = [
+        "status.completed",
+        "status.noCredits",
+        "status.contentErrorStop",
+        "status.stopped",
+      ];
+      if (endStates.includes(n.status)) {
+        i = false; // Reset isRunning flag
+        I(false); // Re-enable form elements
+        ce(); // Stop heartbeat
+      }
     } else if ("linkProcessed" === n.action) {
       const e = n.linkUrl,
         t = n.success,

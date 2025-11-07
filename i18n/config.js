@@ -6,13 +6,9 @@ console.log(i18next);
 
 // Import translations
 import en from './locales/en.js';
-import vi from './locales/vi.js';
-import tr from './locales/tr.js';
 
 const resources = {
   en: { translation: en },
-  vi: { translation: vi },
-  tr: { translation: tr }
 };
 
 export const initI18n = () => {
@@ -55,6 +51,4 @@ export const t = (key, options = {}) => {
 // Available languages
 export const availableLanguages = [
   { code: 'en', name: 'English', flag: '🇺🇸' },
-  { code: 'vi', name: 'Tiếng Việt', flag: '🇻🇳' },
-  { code: 'tr', name: 'Türkçe', flag: '🇹🇷' }
 ];

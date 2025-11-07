@@ -1,6 +1,6 @@
 // Server URL - Railway (Fixed URL)
 // const t = "http://localhost:3000"; // Local
-const t = "https://itart-production.up.railway.app"; // Railway
+const t = "https://compassionate-success-production.up.railway.app"; // Railway
 let e = !1,
   n = !1,
   o,
@@ -113,6 +113,65 @@ async function d(t) {
     d = t.xUsername;
   try {
     console.log(`🔄 Processing post ${e}/${n} (attempt ${a}/3)`);
+
+    // Check for existing comments
+    console.log(`🔍 Checking for existing comments from @${d}...`);
+    let alreadyCommented = false;
+    try {
+      await c(2000, 3000);
+      const commentElements = await y();
+      if (commentElements && commentElements.length > 0) {
+        for (const commentEl of commentElements) {
+          const userLinkEl = commentEl.querySelector(
+            '[data-testid="User-Name"] a[href^="/"]'
+          );
+          if (userLinkEl) {
+            const authorHandle = userLinkEl.getAttribute("href").substring(1);
+            if (authorHandle.toLowerCase() === d.toLowerCase()) {
+              alreadyCommented = true;
+              break;
+            }
+          }
+        }
+      }
+    } catch (checkError) {
+      console.warn(
+        "Could not check for existing comments, proceeding anyway:",
+        checkError
+      );
+    }
+
+    if (alreadyCommented) {
+      console.log(
+        `✅ User @${d} has already commented on this post. Skipping.`
+      );
+      chrome.runtime.sendMessage({
+        tabId: o,
+        action: "postSuccess",
+        comment: "[Skipped - Already Commented]",
+        remainCredits: t.remainCredits,
+        originalContent: "",
+        postNumber: e,
+        currentAttempt: a,
+        postUrl: u,
+        commentLink: "",
+        likeAction: "no_action",
+        linkSource: t.linkSource,
+      }).catch(() => {}); // Thêm .catch để xử lý Promise
+      setTimeout(() => {
+        chrome.runtime.sendMessage({
+          tabId: o,
+          action: "postProcessed",
+          postNumber: e,
+          remainCredits: t.remainCredits,
+          success: !0,
+          isSkipped: true, // Thêm flag này
+        }).catch(() => {});
+      }, 1000);
+      return; // Stop processing
+    }
+    console.log(`👍 No existing comments found. Proceeding to comment.`);
+
     console.log("🔍 DEBUG: Content script received data:", t);
     console.log("🔍 DEBUG: Follow Mode in content:", t.followMode);
     console.log(
@@ -133,6 +192,20 @@ async function d(t) {
     if (!s || 0 === s.trim().length)
       throw new Error("Unable to read the post content");
     console.log("✅ Post content extracted:", s.substring(0, 100) + "...");
+
+    // LIKE LOGIC MOVED HERE, as requested.
+    let v = "no_action";
+    const M = t.likeMode || "none";
+    if ("all" === M) v = "like";
+    else if ("random" === M) {
+      const e = t.randomLikeChance || 50;
+      v = 100 * Math.random() < e ? "like" : "no_action";
+    }
+    if ("like" === v) {
+      console.log("❤️ Attempting to like post before commenting...");
+      const likeResult = await f();
+      console.log("Like result:", likeResult ? "Success" : "Failed");
+    }
 
     // 2. GỬI API NGAY (không đợi response)
     console.log("🚀 Starting API call in background...");
@@ -266,25 +339,16 @@ async function d(t) {
         "Failed to extract comment link - comment may not have been posted"
       );
     }
+    // Post-submission scrolling and like logic removed from here as requested.
 
-    // 7. LIKE LOGIC
-    let v = "no_action";
-    const M = t.likeMode || "none";
-    if ("all" === M) v = "like";
-    else if ("random" === M) {
-      const e = t.randomLikeChance || 50;
-      v = 100 * Math.random() < e ? "like" : "no_action";
-    }
-    if ("like" === v) {
-      console.log("❤️ Attempting to like post...");
-      const likeResult = await f();
-      console.log("Like result:", likeResult ? "Success" : "Failed");
-    }
     console.log(`✅ Post ${e} processed successfully on attempt ${a}`);
 
     // 8. GỌI SERVER ĐỂ TRỪ CREDIT
     if (commentLink) {
       const creditResult = await b(u, commentLink, "paid", t);
+      if (!creditResult.success) {
+        throw { code: creditResult.errorCode, message: creditResult.message }; // Throw the specific error
+      }
       creditResult.success && (p = creditResult.remainCredits);
     }
 
@@ -300,7 +364,7 @@ async function d(t) {
       commentLink: commentLink,
       likeAction: v,
       linkSource: t.linkSource,
-    });
+    }).catch(() => {}); // Thêm .catch để xử lý Promise
 
     setTimeout(() => {
       chrome.runtime.sendMessage({
@@ -309,7 +373,7 @@ async function d(t) {
         postNumber: e,
         remainCredits: p,
         success: !0,
-      });
+      }).catch(() => {}); // Thêm .catch để xử lý Promise
     }, 3e3);
   } catch (n) {
     console.warn(`❌ Error processing post ${e} (attempt ${a}):`, n.message),
@@ -324,7 +388,7 @@ async function d(t) {
         shouldRetry: a < 3,
         postUrl: u,
         linkSource: t.linkSource,
-      });
+      }).catch(() => {}); // Thêm .catch để xử lý Promise
   }
   s();
 }
@@ -539,7 +603,32 @@ async function h(e, n) {
     const serverApiKey = e.apiKey;
     console.log("🔑 Using fake API key:", serverApiKey);
     const i = e.perspective;
-    const s = e.voiceSettings;
+    const s = e.voiceSettings; // Đây là voiceSettings được gửi lên server
+
+    let requestBody;
+    if (s && s.custom_prompt && s.custom_prompt.trim().length > 0) {
+      console.log("📝 Using custom prompt from voiceSettings.");
+      requestBody = {
+        postContent: n,
+        customPrompt: s.custom_prompt,
+        emojiInstruction: s.emojiInstruction, // Vẫn gửi emojiInstruction
+        // Các cài đặt khác như commentStyle, perspective, voiceRules sẽ không được gửi riêng biệt
+        // Server sẽ chịu trách nhiệm điền các placeholder trong customPrompt
+      };
+    } else {
+      console.log("📝 Using default prompt settings.");
+      requestBody = {
+        postContent: n,
+        commentStyle: o,
+        perspective: i,
+        voiceSettings: s, // voiceSettings bao gồm custom_prompt (nếu có), emojiInstruction, signature_moves, tone, voice_rules
+      };
+    }
+
+    console.log(
+      "🤖 Sending prompt data to server:",
+      JSON.stringify(requestBody, null, 2)
+    );
 
     // Thêm timeout 45s cho API call
     const controller = new AbortController();
@@ -553,12 +642,7 @@ async function h(e, n) {
           "x-api-key": serverApiKey,
           "ngrok-skip-browser-warning": !0,
         },
-        body: JSON.stringify({
-          postContent: n,
-          commentStyle: o,
-          perspective: i,
-          voiceSettings: s,
-        }),
+        body: JSON.stringify(requestBody), // Gửi requestBody đã được tạo
         signal: controller.signal,
       });
 
@@ -627,14 +711,21 @@ async function b(e, n, o, a) {
         success: !0,
         remainCredits: (await i.json()).data.remainCredits,
       };
+    } else {
+      const errorResponse = await i.json().catch(() => ({ message: `Server error: ${i.status}` }));
+      const errorMessage = errorResponse.message || `Failed to submit comment: ${i.status}`;
+      let errorCode = `SERVER_ERROR_${i.status}`;
+
+      if (errorMessage.includes("Invalid X Username") || errorMessage.includes("X Username mismatch")) {
+          errorCode = "X_USERNAME_INVALID";
+      }
+
+      console.warn(`⚠️ Failed to submit comment to server: ${errorMessage}`);
+      return { success: false, errorCode: errorCode, message: errorMessage };
     }
-    return (
-      console.warn(`⚠️ Failed to submit comment to server: ${i.status}`),
-      { success: !1 }
-    );
   } catch (t) {
     return (
-      console.warn("❌ Error submitting comment to server:", t), { success: !1 }
+      console.warn("❌ Error submitting comment to server:", t), { success: !1, errorCode: "NETWORK_ERROR", message: t.message }
     );
   }
 }
@@ -728,11 +819,11 @@ async function v(t) {
     return console.error("Error in clickAndGetUrl:", t), null;
   }
 }
-// Hàm mới: Tìm content sớm (tối đa 15s, tìm thấy sớm thì dừng ngay)
+// Hàm mới: Tìm content sớm (tối đa 25s, tìm thấy sớm thì dừng ngay)
 async function H() {
-  console.log("Starting early content extraction (max 15s)...");
+  console.log("Starting early content extraction (max 25s)...");
   const startTime = Date.now();
-  const maxTime = 15000; // 15 seconds
+  const maxTime = 25000; // 25 seconds (Increased from 15s)
   let content = null;
 
   try {
@@ -1001,11 +1092,11 @@ async function R(t, e) {
     try {
       const t = document.createTextNode(i);
       o.insertNode(t), o.setStartAfter(t), o.setEndAfter(t), a.push(t);
-      let e = 100 * Math.random() + 60;
-      " " === i && (e += 100 * Math.random() + 50),
-        i.match(/[.!?]/) && (e += 200 * Math.random() + 100),
-        "," === i && (e += 80 * Math.random() + 40),
-        Math.random() < 0.08 && (e += 500 * Math.random() + 300),
+      let e = 50 * Math.random() + 30;
+      " " === i && (e += 50 * Math.random() + 25),
+        i.match(/[.!?]/) && (e += 100 * Math.random() + 50),
+        "," === i && (e += 40 * Math.random() + 20),
+        Math.random() < 0.08 && (e += 250 * Math.random() + 150),
         Math.random() < 0.15 && (e *= 0.6),
         await c(e, e + 20);
     } catch (e) {
@@ -1027,6 +1118,25 @@ async function R(t, e) {
     }),
     o.deleteContents();
 }
+async function browseFeed(delayMillis) {
+  console.log(`[browseFeed] EXECUTION STARTED. Will scroll for ${delayMillis}ms.`);
+  // Now accepts delayMillis
+  // Since findScrollableFeedElement() now always returns window, we can simplify
+  console.log(`[browseFeed] Using window for pixel-based scrolling.`);
+
+  const startTime = Date.now();
+  while (Date.now() - startTime < delayMillis) { // Scroll until delayMillis is over
+    // In-post like scroll amount: 150 to 1150 pixels
+    const scrollAmount = (150 + Math.random() * 1000) * (Math.random() > 0.5 ? 1 : -1);
+    // In-post like scroll duration: 350 to 750ms
+    const scrollDuration = 350 + 400 * Math.random();
+    await X(0, scrollAmount, scrollDuration, window); // Directly pass window
+    // Pause between scrolls, similar to in-post logic
+    await c(300 + Math.random() * 200, 500 + Math.random() * 500); // Adjusted for in-post like pauses
+  }
+  console.log("[browseFeed] Homepage browsing finished.");
+}
+
 async function L() {
   console.log("Simulating realistic human reading behavior...");
   const t = Date.now();
@@ -1092,18 +1202,39 @@ async function D() {
     await N(t);
   }
 }
-async function X(t, e, n = 500) {
+async function X(t, e, n = 500, scrollElement = window) {
+  // Added scrollElement parameter
   return new Promise((o) => {
-    const a = Date.now(),
-      i = window.pageXOffset,
-      s = window.pageYOffset;
+    const a = Date.now();
+    // Get current scroll position based on the element
+    const i =
+      scrollElement === window
+        ? scrollElement.pageXOffset || scrollElement.scrollX || 0
+        : scrollElement.scrollLeft;
+    const s =
+      scrollElement === window
+        ? scrollElement.pageYOffset || scrollElement.scrollY || 0
+        : scrollElement.scrollTop;
+
     function c() {
       const r = Date.now() - a,
         l = Math.min(r / n, 1),
-        u = 1 - Math.pow(1 - l, 3),
-        d = i + t * u,
-        f = s + e * u;
-      window.scrollTo(d, f), l < 1 ? requestAnimationFrame(c) : o();
+        u = 1 - Math.pow(1 - l, 3);
+      const targetScrollX = i + t * u;
+      const targetScrollY = s + e * u;
+
+      if (scrollElement === window) {
+        window.scrollTo(targetScrollX, targetScrollY);
+      } else {
+        scrollElement.scrollLeft = targetScrollX;
+        scrollElement.scrollTop = targetScrollY;
+      }
+
+      if (l < 1) {
+        requestAnimationFrame(c);
+      } else {
+        o();
+      }
     }
     requestAnimationFrame(c);
   });
@@ -1117,6 +1248,11 @@ async function U(t, e = "center") {
     c = ("center" === e ? a : o - 100) - window.pageYOffset;
   await X(0, c, 600 + 400 * Math.random());
 }
+async function findScrollableFeedElement() {
+  console.log("Forcing window scrolling as requested by user.");
+  return window; // Always return window for scrolling
+}
+
 async function z() {
   const t = Math.floor(3 * Math.random()) + 2;
   for (let e = 0; e < t; e++) {
@@ -1206,4 +1342,61 @@ window.addEventListener("startAutoComment", async (t) => {
   window.addEventListener("trackSubmitComment", (t) => {
     n || ((n = !0), console.log(t.detail), l(t.detail));
   }),
-  console.log("🚀 X Auto Comment content script loaded and ready");
+  window.addEventListener("startBrowsingFeed", (event) => {
+    console.log(
+      "[content.js] 'startBrowsingFeed' event received with detail:",
+      event.detail
+    );
+    browseFeed(event.detail.delayMillis);
+  });
+
+async function waitForElement(selector, byXPath = false, timeout = 10000) {
+  const startTime = Date.now();
+  console.log(`Waiting for element: ${selector}`);
+  while (Date.now() - startTime < timeout) {
+    let element;
+    if (byXPath) {
+      element = document.evaluate(
+        selector,
+        document,
+        null,
+        XPathResult.FIRST_ORDERED_NODE_TYPE,
+        null
+      ).singleNodeValue;
+    } else {
+      element = document.querySelector(selector);
+    }
+    if (element && null !== element.offsetParent) {
+      console.log(`✅ Element found: ${selector}`);
+      return element;
+    }
+    await c(500, 500); // wait 500ms
+  }
+  console.warn(`Timeout waiting for element: ${selector}`);
+  return null;
+}
+
+async function clickHomeButtonHandler() {
+  console.log("Received request to click home button.");
+  try {
+    const homeButtonXpath = '//a[@href="/home"]';
+    const homeButton = await waitForElement(homeButtonXpath, true, 5000);
+
+    if (!homeButton) {
+      console.error(
+        "Home button not found. Navigating to x.com/home as a fallback."
+      );
+      window.location.href = "https://x.com/home";
+      return;
+    }
+
+    console.log("Clicking home button to navigate home.");
+    await B(homeButton); // Use the existing robust click function
+  } catch (error) {
+    console.error("Error in clickHomeButtonHandler:", error);
+  }
+}
+
+window.addEventListener("clickHomeButton", clickHomeButtonHandler);
+
+console.log("🚀 X Auto Comment content script loaded and ready");

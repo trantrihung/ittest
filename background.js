@@ -1,414 +1,856 @@
-// Server URL - Railway (Fixed URL)
-// const t = "http://localhost:3000"; // Local
-const t = "https://itart-production.up.railway.app"; // Railway
-let e = !1,
-  o = [],
-  s = {},
-  n = {},
-  r = 3,
-  c = 0,
-  a = 0,
-  i = 0,
-  m = [],
-  l = [],
-  u = [],
-  workingTabId = null, // Tab ID duy nhất để xử lý tất cả links
-  isProcessing = false; // Lock để tránh chạy 2 links cùng lúc
+// =================================================================================
+// FlaX AI - background.js (v3 - Refactored with Persistent State & Correct Scope)
+// =================================================================================
 
-async function p() {
-  // LOCK: Nếu đang process → bỏ qua
-  if (isProcessing) {
-    console.log("⚠️ Already processing a link, skipping duplicate call");
+const STORAGE_KEY = "autoCommenterState";
+let workingTabId = null;
+let isProcessingLock = false; // In-memory lock to prevent concurrent tab operations
+
+// ==================================
+// 1. STATE MANAGEMENT HELPERS
+// ==================================
+
+/**
+ * Saves the provided state to chrome.storage.local.
+ * @param {object} state The state to save.
+ */
+async function saveState(state) {
+  try {
+    await chrome.storage.local.set({ [STORAGE_KEY]: state });
+  } catch (error) {
+    console.error("Error saving state:", error);
+  }
+}
+
+/**
+ * Loads the current state from chrome.storage.local.
+ * @returns {Promise<object>} The current state.
+ */
+async function loadState() {
+  try {
+    const result = await chrome.storage.local.get(STORAGE_KEY);
+    const defaultState = {
+      isRunning: false,
+      queue: [],
+      settings: {},
+      retryAttempts: {},
+      totalProcessed: 0,
+      successful: 0,
+      failed: 0,
+      commentResults: [],
+      linksProcessedInBatch: 0,
+      consecutiveContentFailures: 0,
+    };
+    return { ...defaultState, ...(result[STORAGE_KEY] || {}) };
+  } catch (error) {
+    console.error("Error loading state:", error);
+    return {
+      isRunning: false,
+      queue: [],
+      settings: {},
+      retryAttempts: {},
+      totalProcessed: 0,
+      successful: 0,
+      failed: 0,
+      commentResults: [],
+      linksProcessedInBatch: 0,
+      consecutiveContentFailures: 0,
+    };
+  }
+}
+
+// ==================================
+// 2. CORE PROCESSING LOGIC
+// ==================================
+
+/**
+ * Main function to process the next link in the queue.
+ */
+async function processNextLink() {
+  if (isProcessingLock) {
+    console.log("⚠️ Already processing a link, skipping duplicate call.");
     return;
   }
 
-  if (!e) return;
-  if (0 === o.length)
-    return (
-      console.log("No more links to process, requesting more..."),
-      chrome.runtime.sendMessage({ action: "requestMoreLinks" }),
-      void 0
-    );
-  // SET LOCK: Đang process
-  isProcessing = true;
+  const state = await loadState();
 
-  const t = o[0],
-    r = t.url,
-    a = t.source,
-    i = (n[r] || 0) + 1;
-  (n[r] = i),
-    chrome.runtime.sendMessage({ action: "linkStartProcessing", linkUrl: r }),
-    d("status.processing", "info", {
-      current: c + 1,
-      total: c + o.length,
-      attempt: i,
-      maxRetries: 3,
-    }),
-    console.log(`Processing post (attempt ${i}): ${r} [${a}]`);
+  if (!state.isRunning || state.queue.length === 0) {
+    console.log("✅ No more links to process or process stopped. Halting.");
+    if (state.isRunning) {
+      const rate =
+        state.totalProcessed > 0
+          ? Math.round((state.successful / state.totalProcessed) * 100)
+          : 0;
+      updateStatus("status.completed", "success", {
+        successful: state.successful,
+        total: state.totalProcessed,
+        failed: state.failed,
+        retries: "N/A",
+        rate: rate,
+      });
+      state.isRunning = false;
+      await saveState(state);
+    }
+    return;
+  }
+
+  isProcessingLock = true;
+  const linkData = state.queue[0];
+  const postUrl = linkData.url;
+  const attemptNum = (state.retryAttempts[postUrl] || 0) + 1;
+
+  state.retryAttempts[postUrl] = attemptNum;
+  await saveState(state);
+
+  // Notify sidepanel that this link has started processing
+  chrome.runtime.sendMessage({
+    action: "linkStartProcessing",
+    linkUrl: postUrl,
+  });
+
+  updateStatus("status.processing", "info", {
+    current: state.totalProcessed + 1,
+    total: state.totalProcessed + state.queue.length,
+    attempt: attemptNum,
+    maxRetries: 3,
+  });
+  console.log(
+    `Processing post (attempt ${attemptNum}): ${postUrl} [${linkData.source}]`
+  );
+
   try {
-    if (!f(r)) throw new Error("Invalid URL");
+    if (!isValidUrl(postUrl)) throw new Error("Invalid URL");
 
     let tabId;
-
-    // Kiểm tra xem đã có working tab chưa
     if (workingTabId) {
-      // Kiểm tra tab còn tồn tại không
       const tabExists = await chrome.tabs.get(workingTabId).catch(() => null);
-
       if (tabExists) {
-        // Tab còn tồn tại → Navigate đến URL mới
-        console.log(
-          `Reusing existing tab ${workingTabId} for post (attempt ${i})`
-        );
-        await chrome.tabs.update(workingTabId, { url: r, active: true });
+        await chrome.tabs.update(workingTabId, { url: postUrl, active: true });
         tabId = workingTabId;
       } else {
-        // Tab bị đóng → Tạo tab mới
-        console.log(
-          `Working tab was closed, creating new tab for post (attempt ${i})`
-        );
-        const newTab = await chrome.tabs.create({ url: r, active: true });
+        const newTab = await chrome.tabs.create({ url: postUrl, active: true });
         workingTabId = newTab.id;
         tabId = newTab.id;
-        u.push(tabId);
       }
     } else {
-      // Lần đầu tiên → Tạo tab mới
-      console.log(`Creating initial working tab for post (attempt ${i})`);
-      const newTab = await chrome.tabs.create({ url: r, active: true });
+      const newTab = await chrome.tabs.create({ url: postUrl, active: true });
       workingTabId = newTab.id;
       tabId = newTab.id;
-      u.push(tabId);
     }
 
-    const e = void 0;
     setTimeout(
       async () => {
         try {
-          const e = void 0;
-          if (!(await chrome.tabs.get(tabId).catch(() => null)))
+          if (!(await chrome.tabs.get(tabId).catch(() => null))) {
             throw new Error("The tab has been closed");
+          }
+          const loadedState = await loadState();
+
+          // New per-post emoji logic
+          const settingsForThisPost = { ...loadedState.settings };
+          const emojiMode = settingsForThisPost.emojiMode || 'none';
+          let useEmojisForThisPost;
+          let emojiInstructionText; // Declare new variable
+
+          if (emojiMode === 'none') {
+            useEmojisForThisPost = false;
+            emojiInstructionText = "Do NOT use any emojis.";
+          } else if (emojiMode === 'allow') {
+            useEmojisForThisPost = true;
+            emojiInstructionText = "Integrate 1-2 emojis naturally within the comment's text to add emphasis or emotion, not just at the end.";
+          } else if (emojiMode === 'random') {
+            useEmojisForThisPost = Math.random() < 0.5; // 50% chance
+            if (useEmojisForThisPost) {
+                emojiInstructionText = "Integrate 1-2 emojis naturally within the comment's text to add emphasis or emotion, not just at the end.";
+            } else {
+                emojiInstructionText = "Do NOT use any emojis.";
+            }
+          }
+          
+          // Ensure voice_rules exists before assigning to it
+          if (!settingsForThisPost.voiceSettings.voice_rules) {
+              settingsForThisPost.voiceSettings.voice_rules = {};
+          }
+          settingsForThisPost.voiceSettings.voice_rules.use_emojis = useEmojisForThisPost;
+          settingsForThisPost.voiceSettings.emojiInstruction = emojiInstructionText; // Add to voiceSettings
+
           await chrome.scripting.executeScript({
             target: { tabId: tabId },
-            func: w,
+            func: injectContentScript,
             args: [
               {
-                ...s,
-                postNumber: c + 1,
-                totalPosts: c + o.length,
-                currentAttempt: i,
+                ...settingsForThisPost, // Use the modified settings
+                postNumber: loadedState.totalProcessed + 1,
+                totalPosts:
+                  loadedState.totalProcessed + loadedState.queue.length,
+                currentAttempt: attemptNum,
                 maxRetries: 3,
                 tabId: tabId,
-                postUrl: r,
-                linkSource: a,
+                postUrl: postUrl,
+                linkSource: linkData.source,
               },
             ],
           });
         } catch (e) {
-          console.error("Script injection failed:", e),
-            chrome.runtime.sendMessage({
-              action: "postError",
-              error: `Script injection failed: ${e.message}`,
-              postUrl: r,
-              currentAttempt: i,
-              shouldRetry: i < 3,
-              linkSource: a,
-            });
+          console.error("Script injection failed:", e);
+          chrome.runtime.sendMessage({
+            action: "postError",
+            error: `Script injection failed: ${e.message}`,
+            postUrl: postUrl,
+            currentAttempt: attemptNum,
+            shouldRetry: attemptNum < 3,
+            linkSource: linkData.source,
+          });
         }
       },
-      1 === i ? 4e3 : 6e3
+      attemptNum === 1 ? 4000 : 6000
     );
   } catch (t) {
-    console.warn("Error processing post:", t),
-      chrome.runtime.sendMessage({
-        action: "postError",
-        error: t.message,
-        postUrl: r,
-        currentAttempt: i,
-        shouldRetry: i < 3,
-        linkSource: a,
-      });
+    console.warn("Error processing post:", t);
+    chrome.runtime.sendMessage({
+      action: "postError",
+      error: t.message,
+      postUrl: postUrl,
+      currentAttempt: attemptNum,
+      shouldRetry: attemptNum < 3,
+      linkSource: linkData.source,
+    });
   }
 }
-function d(t, e, s) {
+
+// ==================================
+// 3. MESSAGE HANDLER IMPLEMENTATIONS
+// ==================================
+
+async function handleStart(message) {
+  console.log("Starting auto-comment process...");
+
+  const settings = message.data;
+
+  const links = message.links;
+
+  // Initialize a fresh state for the new run
+
+  const initialState = {
+    ...(await loadState()), // Keep some old state like settings if needed, but overwrite runtime props
+
+    isRunning: true,
+
+    settings: settings,
+
+    queue: links || [],
+
+    retryAttempts: {},
+
+    totalProcessed: 0,
+
+    successful: 0,
+
+    failed: 0,
+
+    commentResults: [],
+
+    linksProcessedInBatch: 0,
+
+    consecutiveContentFailures: 0,
+  };
+
+  await saveState(initialState);
+
+  if (initialState.queue.length > 0) {
+    processNextLink();
+  } else {
+    console.log("Start command received but no links were provided.");
+
+    updateStatus("status.ready", "info");
+  }
+}
+
+async function handleStop() {
+  console.log("Stopping auto-comment process...");
+
+  const state = await loadState();
+
+  state.isRunning = false;
+
+  await saveState(state);
+
+  closeWorkingTab();
+
+  isProcessingLock = false;
+
+  // Clear any pending alarms when stopping
+  chrome.alarms.clear("nextLinkAlarm");
+
+  updateStatus("status.stopped", "info");
+}
+
+async function handleUpdateLinks(links) {
+  const state = await loadState();
+
+  const oldQueueCount = state.queue.length;
+
+  state.queue = links || [];
+
+  await saveState(state);
+
+  console.log(`Updated links queue: ${state.queue.length} links`);
+
+  // This logic is for auto-starting if links are added (e.g. by sync) while the process is already running but idle.
+
+  if (state.isRunning && oldQueueCount === 0 && state.queue.length > 0) {
+    processNextLink();
+  }
+}
+
+async function handlePostProcessed(message) {
+  isProcessingLock = false; // Unlock processing for the next link
+
+  const state = await loadState();
+
+  if (!state.isRunning) return;
+
+  if (message.success) {
+    state.linksProcessedInBatch++;
+
+    await saveState(state); // Save batch progress
+
+    // Check for batch rest
+
+    if (
+      state.settings.linksPerBatch &&
+      state.linksProcessedInBatch >= state.settings.linksPerBatch &&
+      state.queue.length > 0
+    ) {
+      state.linksProcessedInBatch = 0;
+
+      await saveState(state);
+
+      const restTime = (state.settings.restTimeMinutes || 1) * 60 * 1000;
+
+      updateStatus("status.batchWait", "info", {
+        minutes: state.settings.restTimeMinutes,
+      });
+
+      // Use chrome.alarms instead of setTimeout
+      chrome.alarms.create("nextLinkAlarm", {
+        delayInMinutes: restTime / 60000,
+      });
+
+      return;
+    }
+
+            // If skipped due to already commented, don't check for credits, just proceed to next post.
+
+            if (message.isSkipped) { // Kiểm tra flag isSkipped
+
+                console.log("✅ Post skipped due to already commented. Proceeding to next post without credit check.");
+
+                chrome.alarms.create("nextLinkAlarm", { // Schedule next link immediately or after a short delay
+
+                    delayInMinutes: 500 / 60000, // Short delay to allow tab closing/cleanup
+
+                });
+
+                return; // Stop further processing in this function
+
+            }
+
+        
+
+            // Check for credits for actual commenting posts
+
+            if (message.remainCredits === null || message.remainCredits >= 1) {
+      // New "Browse Feed" logic
+
+      const delaySeconds = (state.settings.delayTime || 5) + Math.random() * 30;
+
+      const delayMillis = 1000 * delaySeconds;
+
+      updateStatus("status.waiting", "info", {
+        seconds: delaySeconds.toFixed(1),
+      }); // Changed status key and added .toFixed(1)
+
+      // New flow:
+      // 1. Set up a listener to detect when the homepage has loaded.
+      // 2. Tell the content script to click the home button, which triggers navigation.
+      // 3. The listener will fire, see the homepage URL, and inject the browsing script.
+
+      const listener = (tabId, changeInfo, tab) => {
+        if (tabId === workingTabId) {
+          // Only log for the tab we care about
+          console.log(
+            "onUpdated event fired for working tab:",
+            JSON.stringify({
+              changeInfo,
+              tab_url: tab ? tab.url : "no tab object",
+            })
+          );
+        }
+        // Wait for the home page to finish loading in the correct tab
+        if (
+          tabId === workingTabId &&
+          changeInfo.status === "complete" &&
+          tab.url &&
+          (tab.url.includes("x.com/home") ||
+            tab.url.includes("twitter.com/home"))
+        ) {
+          console.log(
+            "Homepage navigation complete. Triggering browsing script."
+          );
+
+          // Add a small delay to ensure the content script is fully loaded and ready for events.
+          setTimeout(() => {
+            console.log("Waited 2000ms, now injecting browsing script.");
+            // Now that the home page is loaded, inject the script to start browsing
+            chrome.scripting
+              .executeScript({
+                target: { tabId: workingTabId },
+                func: (delay) =>
+                  window.dispatchEvent(
+                    new CustomEvent("startBrowsingFeed", {
+                      detail: { delayMillis: delay },
+                    })
+                  ),
+                args: [delayMillis],
+              })
+              .catch((err) =>
+                console.error("Failed to inject browsing trigger script:", err)
+              );
+          }, 2000); // 2000ms delay
+
+          // Clean up the listener to prevent it from firing again
+          chrome.tabs.onUpdated.removeListener(listener);
+        }
+      };
+
+      // STEP 1: Add the listener BEFORE triggering the navigation
+      chrome.tabs.onUpdated.addListener(listener);
+
+      // STEP 2: Tell content script to click the home button
+      console.log("Instructing content script to click home button.");
+      if (workingTabId) {
+        chrome.scripting
+          .executeScript({
+            target: { tabId: workingTabId },
+            func: () => window.dispatchEvent(new CustomEvent("clickHomeButton")),
+          })
+          .catch((err) => {
+            console.error("Failed to inject clickHomeButton trigger:", err);
+            // If injection fails, we must remove the listener to avoid leaks
+            chrome.tabs.onUpdated.removeListener(listener);
+          });
+      } else {
+        console.error("Cannot click home button: workingTabId is not set.");
+        // If workingTabId is missing, the listener would be leaked, so remove it.
+        chrome.tabs.onUpdated.removeListener(listener);
+      }
+
+      // Use chrome.alarms instead of setTimeout
+      chrome.alarms.create("nextLinkAlarm", {
+        delayInMinutes: delayMillis / 60000,
+      });
+    } else {
+      console.log("⛔️ No credits available. Stopping auto-commenting.");
+
+      updateStatus("status.noCredits", "error", {});
+
+      await handleStop();
+    }
+  } else {
+    // Not success, but processed (e.g., permanent failure)
+
+    // Use chrome.alarms instead of setTimeout for short delay
+    chrome.alarms.create("nextLinkAlarm", { delayInMinutes: 3000 / 60000 });
+  }
+}
+
+async function handlePostSuccess(message) {
+  const state = await loadState();
+
+  // Reset consecutive failure counter on any success
+
+  state.consecutiveContentFailures = 0;
+
+  state.queue = state.queue.filter((link) => link.url !== message.postUrl);
+
+  delete state.retryAttempts[message.postUrl];
+
+  state.successful++;
+
+  // Only count as "processed" if it wasn't a skip
+
+  if (message.comment !== "[Skipped - Already Commented]") {
+    state.totalProcessed++;
+  }
+
+  state.commentResults.push({
+    postNumber: state.totalProcessed,
+
+    postUrl: message.postUrl,
+
+    commentLink: message.commentLink || "",
+
+    comment: message.comment || "",
+
+    timestamp: new Date().toISOString(),
+
+    status: "success",
+
+    likeAction: message.likeAction || "no_action",
+  });
+
+  await saveState(state);
+
   chrome.runtime.sendMessage({
-    action: "updateStatus",
-    status: t,
-    type: e,
-    options: s,
-    progress: { current: c, total: c + o.length, successful: a, failed: i },
-    commentResults: l,
+    action: "linkProcessed",
+    linkUrl: message.postUrl,
+    success: true,
+  });
+
+  const likeStatus = message.likeAction === "like" ? " | ❤️ Liked" : "";
+
+  updateStatus("status.success", "success", {
+    current: state.totalProcessed,
+
+    total: state.totalProcessed + state.queue.length,
+
+    attempts: message.currentAttempt || 1,
+
+    likeStatus: likeStatus,
+
+    comment: message.comment,
+
+    content: (message.originalContent || "").substring(0, 50),
+  });
+
+  chrome.runtime.sendMessage({
+    action: "updateCredits",
+    remainCredits: message.remainCredits,
+    postUrl: message.postUrl,
   });
 }
-function h() {
-  u.forEach((t) => {
-    chrome.tabs.remove(t).catch(() => {});
-  }),
-    (u = []);
-}
-function f(t) {
-  try {
-    const e = new URL(t);
-    return (
-      (e.hostname.includes("x.com") || e.hostname.includes("twitter.com")) &&
-      t.includes("/status/")
+
+async function handlePostError(message) {
+  isProcessingLock = false;
+
+  let state = await loadState();
+
+  if (!state.isRunning) return;
+
+  const { error: errorMessage, errorCode, postUrl, currentAttempt } = message;
+
+  console.warn(
+    `Error processing post ${postUrl} (attempt ${currentAttempt}):`,
+    errorMessage
+  );
+
+  const willRetry = message.shouldRetry && currentAttempt < 3;
+
+  // NEW: Handle X_USERNAME_INVALID error immediately
+  if (errorCode === "X_USERNAME_INVALID") {
+    console.error("🚨 CRITICAL ERROR: X Username is invalid or expired. Stopping process.");
+    await handleStop();
+    updateStatus("status.xUsernameInvalid", "error", { message: errorMessage });
+    await chrome.storage.local.remove("xUsername"); // Clear stored username to force re-detection
+    return; // Stop further processing for this error
+  }
+
+  if (errorCode === 403) {
+    // Handle 403 (No Credits) immediately
+
+    console.log("⛔️ No credits available. Stop auto-commenting");
+
+    if (message.tabId) chrome.tabs.remove(message.tabId).catch(() => {});
+
+    await handleStop();
+
+    updateStatus("status.noCredits", "error", {});
+
+    // Reset consecutive failures here too, as it's a different type of stop
+
+    state.consecutiveContentFailures = 0;
+
+    await saveState(state);
+
+    return;
+  }
+
+  if (willRetry) {
+    // If retrying, we don't modify consecutiveContentFailures yet.
+
+    // It only matters when a post *permanently* fails.
+
+    // The counter will be reset by handlePostSuccess if it eventually succeeds.
+
+    // Or incremented if it permanently fails due to content error.
+
+    // For now, just proceed with retry logic.
+
+    const isThirdAttempt = currentAttempt === 2;
+    let retryDelay = 5000; // Default to 5 seconds
+
+    if (isThirdAttempt && errorMessage === "Unable to read the post content") {
+      retryDelay = 300000; // 5 minutes for 3rd attempt of content error
+    }
+
+    const delayMessage = isThirdAttempt ? "5 minutes" : "5 seconds";
+
+    console.log(
+      `🔄 Will retry post ${postUrl} (attempt ${
+        currentAttempt + 1
+      }/3) in ${delayMessage}`
     );
-  } catch {
-    return !1;
+
+    updateStatus("status.retry", "warning", {
+      current: state.totalProcessed + 1,
+
+      attempt: currentAttempt,
+
+      maxRetries: 3,
+
+      error: errorMessage,
+
+      delay: delayMessage,
+    });
+
+    // Use chrome.alarms instead of setTimeout
+    chrome.alarms.create("nextLinkAlarm", {
+      delayInMinutes: retryDelay / 60000,
+    });
+  } else {
+    // Post failed permanently (no more retries)
+
+    console.log(
+      `💥 Post ${postUrl} failed permanently after ${currentAttempt} attempts`
+    );
+
+    // Update consecutiveContentFailures ONLY if this post permanently failed due to content error
+
+    if (errorMessage === "Unable to read the post content") {
+      state.consecutiveContentFailures =
+        (state.consecutiveContentFailures || 0) + 1;
+
+      console.log(
+        `🚨 Consecutive content failures count: ${state.consecutiveContentFailures}`
+      );
+    } else {
+      // Reset if permanent failure is for a different reason (e.g., API error, invalid URL)
+
+      state.consecutiveContentFailures = 0;
+
+      console.log(
+        "✅ Consecutive content failures reset due to different error type."
+      );
+    }
+
+    await saveState(state); // Save counter state after permanent failure
+
+    // Check if the circuit breaker should trip *after* a permanent failure
+
+    if (state.consecutiveContentFailures >= 2) {
+      console.log(
+        "🚨 CIRCUIT BREAKER TRIPPED: Detected 2 consecutive content loading failures. Stopping process."
+      );
+
+      await handleStop();
+
+      updateStatus("status_contentErrorStop", "error");
+
+      // Reset the counter for the next time the user starts the process
+
+      const finalState = await loadState();
+
+      finalState.consecutiveContentFailures = 0;
+
+      await saveState(finalState);
+
+      return; // Stop all further processing
+    }
+
+    // Proceed with existing permanent failure logic
+
+    state.queue = state.queue.filter((link) => link.url !== postUrl);
+
+    delete state.retryAttempts[postUrl];
+
+    state.failed++;
+
+    state.totalProcessed++;
+
+    state.linksProcessedInBatch++;
+
+    state.commentResults.push({
+      postNumber: state.totalProcessed,
+
+      postUrl: postUrl,
+
+      commentLink: "",
+
+      comment: "",
+
+      timestamp: new Date().toISOString(),
+
+      status: "failed",
+
+      error: errorMessage,
+    });
+
+    await saveState(state);
+
+    chrome.runtime.sendMessage({
+      action: "linkProcessed",
+      linkUrl: postUrl,
+      success: false,
+    });
+
+    updateStatus("status.failed", "error", {
+      current: state.totalProcessed,
+
+      total: state.totalProcessed + state.queue.length,
+
+      attempts: currentAttempt,
+
+      error: errorMessage,
+    });
+
+    handlePostProcessed({ success: false });
   }
 }
-function w(t) {
-  console.log(
-    `Initializing content-aware processing for post ${t.postNumber}/${t.totalPosts} (attempt ${t.currentAttempt})`
-  ),
-    (window.autoCommentSettings = t),
-    window.dispatchEvent(
-      new CustomEvent("startAutoComment", { detail: t, tabId: t.tabId })
-    );
-}
-function k(t) {
-  console.log("Track submit comment"),
-    window.dispatchEvent(new CustomEvent("trackSubmitComment", { detail: t }));
-}
-async function g() {
-  return new Promise((t) => {
-    chrome.storage.local.get(["autoCommentSettings"], function (e) {
-      if (e.autoCommentSettings) {
-        const o = e.autoCommentSettings;
-        t({ apiKey: o.apiKey, autoSubmitEnabled: o.autoSubmitEnabled });
-      } else t(void 0);
+
+// ==================================
+
+// 4. GENERAL HELPERS
+
+// ==================================
+
+function updateStatus(status, type, options = {}) {
+  loadState().then((state) => {
+    chrome.runtime.sendMessage({
+      action: "updateStatus",
+
+      status: status,
+
+      type: type,
+
+      options: options,
+
+      progress: {
+        current: state.totalProcessed,
+
+        total: state.totalProcessed + state.queue.length,
+
+        successful: state.successful,
+
+        failed: state.failed,
+      },
+
+      commentResults: state.commentResults,
     });
   });
 }
-async function b(e) {
-  if (!e) return;
-  const o = await fetch(`${t}/user/getAccountInfoByKey`, {
-    method: "GET",
-    headers: { "x-api-key": e, "ngrok-skip-browser-warning": !0 },
-  });
-  if (o.ok) {
-    const t = await o.json();
-    return t?.data;
+
+function closeWorkingTab() {
+  if (workingTabId) {
+    chrome.tabs.remove(workingTabId).catch(() => {});
+
+    workingTabId = null;
   }
 }
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.sidePanel.setOptions({ path: "sidepanel.html", enabled: !0 });
-}),
-  chrome.action.onClicked.addListener((t) => {
-    chrome.sidePanel.open({ windowId: t.windowId });
-  }),
-  chrome.runtime.onMessage.addListener(async (t, r, u) => {
-    if ("startAutoComment" === t.action) {
-      (e = !0),
-        (s = t.data),
-        (n = {}),
-        (c = 0),
-        (a = 0),
-        (i = 0),
-        (m = []),
-        (l = []);
 
-      console.log("🔍 DEBUG: Background received data:", t.data);
-      console.log("🔍 DEBUG: Follow Mode from background:", t.data.followMode);
-      console.log(
-        "🔍 DEBUG: Random Follow Chance from background:",
-        t.data.randomFollowChance
-      );
-      console.log("Starting continuous auto comment process");
-      o.length > 0
-        ? p()
-        : chrome.runtime.sendMessage({ action: "requestMoreLinks" });
-    } else if ("stopAutoComment" === t.action) {
-      (e = !1), console.log("Auto comment process stopped"), h();
-      // Reset working tab ID và unlock khi stop
-      workingTabId = null;
-      isProcessing = false;
-    } else if ("updateLinksList" === t.action) {
-      const s = o;
-      (o = t.links || []),
-        console.log(`Updated links queue: ${o.length} links`),
-        e && 0 === s.length && o.length > 0 && p();
-    } else if ("postProcessed" === t.action) {
-      console.log(`Post processed - Success: ${t.success}`);
-      const o = t.tabId,
-        n = t.remainCredits;
+function isValidUrl(url) {
+  try {
+    const parsedUrl = new URL(url);
 
-      // UNLOCK: Hoàn tất xử lý link này
-      isProcessing = false;
+    return (
+      (parsedUrl.hostname.includes("x.com") ||
+        parsedUrl.hostname.includes("twitter.com")) &&
+      url.includes("/status/")
+    );
+  } catch {
+    return false;
+  }
+}
 
-      // KHÔNG đóng tab nữa - giữ lại để reuse cho link tiếp theo
-      // chrome.tabs.remove(o), ← Bỏ dòng này
-      if (t.success && (c++, e))
-        if (null == n || n >= 1) {
-          const t = 1e3 * (s.delayTime || 5) + 3e4 * Math.random();
-          d("status.waiting", "info", { seconds: Math.round(t / 1e3) }),
-            setTimeout(() => {
-              e && p();
-            }, t);
-        } else {
-          console.log("⛔️ No credits available. Stop auto-commenting"),
-            d("status.noCredits", "error", {}),
-            (e = !1),
-            h();
-          // Reset working tab ID khi hết credits
-          workingTabId = null;
-        }
-    } else if ("postSuccess" === t.action) {
-      const e = t.comment || "",
-        s = t.originalContent || "",
-        r = t.currentAttempt || 1,
-        i = t.postUrl,
-        u = t.commentLink || "",
-        p = t.remainCredits,
-        h = t.likeAction || "no_action",
-        f = t.linkSource || "manual";
-      (o = o.filter((t) => t.url !== i)),
-        delete n[i],
-        chrome.runtime.sendMessage({
-          action: "linkProcessed",
-          linkUrl: i,
-          success: !0,
-        }),
-        m.push({
-          postNumber: c + 1,
-          status: "success",
-          comment: e,
-          originalContent: s,
-          attempts: r,
-          timestamp: new Date().toISOString(),
-          likeAction: h,
-        }),
-        l.push({
-          postNumber: c + 1,
-          postUrl: i,
-          commentLink: u,
-          comment: e,
-          timestamp: new Date().toISOString(),
-          status: "success",
-          likeAction: h,
-        }),
-        a++;
-      const w = "like" === h ? " | ❤️ Liked" : "";
-      d("status.success", "success", {
-        current: c + 1,
-        total: c + o.length + 1,
-        attempts: r,
-        likeStatus: w,
-        comment: e,
-        content: s.substring(0, 50),
-      }),
-        chrome.runtime.sendMessage({
-          action: "updateCredits",
-          remainCredits: p,
-          postUrl: i,
+function injectContentScript(settings) {
+  console.log(
+    `Initializing content-aware processing for post ${settings.postNumber}/${settings.totalPosts} (attempt ${settings.currentAttempt})`
+  );
+
+  window.autoCommentSettings = settings;
+
+  window.dispatchEvent(
+    new CustomEvent("startAutoComment", {
+      detail: settings,
+      tabId: settings.tabId,
+    })
+  );
+}
+
+// ==================================
+
+// 5. CHROME API LISTENERS
+
+// ==================================
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "nextLinkAlarm") {
+    processNextLink();
+  }
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  let isAsync = false; // Flag to indicate if sendResponse will be called asynchronously
+
+  (async () => {
+    switch (message.action) {
+      case "startAutoComment":
+        await handleStart(message);
+        break;
+      case "stopAutoComment":
+        await handleStop();
+        break;
+      case "updateLinksList":
+        await handleUpdateLinks(message.links);
+        break;
+      case "postProcessed":
+        await handlePostProcessed(message);
+        break;
+      case "postSuccess":
+        await handlePostSuccess(message);
+        break;
+      case "postError":
+        await handlePostError(message);
+        break;
+      case "getCommentResults":
+        isAsync = true; // This case will call sendResponse
+        const state = await loadState();
+        sendResponse({
+          commentResults: state.commentResults,
+          isRunning: state.isRunning,
         });
-    } else if ("postError" === t.action) {
-      const s = t.error || "Unknown error",
-        r = t.errorCode,
-        a = t.postUrl,
-        u = t.currentAttempt || 1,
-        h = !1 !== t.shouldRetry && u < 3,
-        f = t.tabId;
-
-      console.warn(`Error processing post ${a} (attempt ${u}):`, s);
-
-      // Nếu error 403 (hết credits) → ĐÓNG tab và stop
-      if (403 === r) {
-        console.log("⛔️ No credits available. Stop auto-commenting");
-        chrome.tabs.remove(f).catch(() => {});
-        workingTabId = null;
-        isProcessing = false; // UNLOCK
-        d("status.noCredits", "error", {});
-        return;
-      }
-
-      // Các error khác: KHÔNG đóng tab (để retry hoặc dùng cho link tiếp)
-      // UNLOCK: Hoàn tất xử lý (sẽ retry hoặc skip)
-      isProcessing = false;
-
-      h
-        ? (console.log(`🔄 Will retry post ${a} (attempt ${u + 1}/3)`),
-          (n[a] = u + 1),
-          d("status.retry", "warning", {
-            current: c + 1,
-            attempt: u,
-            maxRetries: 3,
-            error: s,
-          }),
-          setTimeout(() => {
-            e && (console.log(`🔄 Retrying post ${a}...`), p());
-          }, 5e3))
-        : (console.log(`💥 Post ${a} failed permanently after ${u} attempts`),
-          (o = o.filter((t) => t.url !== a)),
-          delete n[a],
-          chrome.runtime.sendMessage({
-            action: "linkProcessed",
-            linkUrl: a,
-            success: !1,
-          }),
-          m.push({
-            postNumber: c + 1,
-            status: "failed",
-            error: s,
-            attempts: u,
-            timestamp: new Date().toISOString(),
-          }),
-          l.push({
-            postNumber: c + 1,
-            postUrl: a,
-            commentLink: "",
-            comment: "",
-            timestamp: new Date().toISOString(),
-            status: "failed",
-            error: s,
-          }),
-          i++,
-          c++,
-          d("status.failed", "error", {
-            current: c,
-            total: c + o.length,
-            attempts: u,
-            error: s,
-          }),
-          setTimeout(() => {
-            e && p();
-          }, 3e3));
-    } else
-      "getCommentResults" === t.action
-        ? u({ commentResults: l, isRunning: e })
-        : "heartbeat" === t.action &&
-          (console.log("Background kept alive!"), u({ status: "alive" }));
-  }),
-  chrome.runtime.onSuspend.addListener(() => {
-    (e = !1), h(), console.log("Extension suspended, stopping all processes");
-  }),
-  chrome.tabs.onCreated.addListener((t) => {
-    console.log(`Tab ${t.id} created`);
-  }),
-  chrome.tabs.onUpdated.addListener(async (t, e, o) => {
-    if (
-      "complete" === e.status &&
-      o.url &&
-      o.url.startsWith("https://x.com") &&
-      o.url.includes("/status/")
-    ) {
-      const { apiKey: e, autoSubmitEnabled: s } = await g();
-      if (!e || !s) return;
-      const { xUsername: n } = await b(e);
-      n &&
-        (console.log(
-          "Auto-submit comment enabled. Attach script for tracking comment"
-        ),
-        await chrome.scripting.executeScript({
-          target: { tabId: t },
-          func: k,
-          args: [{ apiKey: e, xUsername: n, postUrl: o.url }],
-        }));
+        break;
     }
-  }),
-  chrome.tabs.onRemoved.addListener((t, e) => {
-    console.log(`Tab ${t} closed`);
-  }),
-  chrome.runtime.onStartup.addListener(() => {
-    console.log("🔌 FlaX AI Extension started");
-  });
+  })();
+  // Only return true if sendResponse will be called asynchronously.
+  return isAsync;
+});
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.sidePanel.setOptions({ path: "sidepanel.html", enabled: true });
+});
+
+chrome.action.onClicked.addListener((tab) => {
+  chrome.sidePanel.open({ windowId: tab.windowId });
+});
+
+chrome.runtime.onSuspend.addListener(async () => {
+  console.log("Extension suspended, stopping processes...");
+  await handleStop();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  console.log(
+    "🔌 FlaX AI Extension started. State will be loaded on first action."
+  );
+});

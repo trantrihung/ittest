@@ -168,13 +168,17 @@ export default {
     attempt:
       "🔄 Attempt {{attempt}}/{{maxRetries}} for post {{current}}/{{total}}...",
     retry:
-      "⚠️ Post {{current}} failed (attempt {{attempt}}/{{maxRetries}}): {{error}}\n🔄 Retrying in 5 seconds with fresh tab...",
+      "⚠️ Post {{current}} failed (attempt {{attempt}}/{{maxRetries}}): {{error}}\n🔄 Retrying in {{delay}} with fresh tab...",
     failed:
       "💥 Post {{current}}/{{total}} failed permanently after {{attempts}} attempts: {{error}}",
     completed:
       "🎉 Completed! {{successful}}/{{total}} posts successful\n📊 Success rate: {{rate}}%\n⚠️ Failed: {{failed}} posts\n🔄 Total retry attempts used: {{retries}}",
     stopped: "⏹️ Process has been stopped",
-    noCredits: "⛔️ No credits available. Stop auto-commenting",
+    noCredits: "No credits available. Stopping process.",
+    "status.batchWait": "Batch complete. Resting for {{minutes}} minute(s)...",
+    "status.browsing": "🤖 Browsing feed for {{seconds}}s...",
+    "status.contentErrorStop": "❌ Stopped: Failed to load content for multiple consecutive links. X.com may be having issues.",
+    "status.changeLanguage": "Changed language to {{name}}",
     testingApi: "🔍 Testing API connection...",
     apiSuccess: "✅ API connection successful!",
     creditsRefreshing: "🔄 Refreshing credits...",

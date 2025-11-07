@@ -29,7 +29,7 @@
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1maQnRHRBOEwTnK0xzTQ3ACDqGOwbnwU6sUe7BW681FG2nlU7hstG08DZtRBfNCReVLPz43w1CzqPFemRPbByD/C85p5k5OukOGVsVR4P2jyPhqxzHA0yyF/BJXbS4hwNGYmU1KLV4RPsTbXjgLZqlgmilRwLX841sUONwxUzKwmca8J9YUW9X+32WbMEN8IFoAdhRxEx2oYDJsE6ziARLL39BGlc45eoGqLafV6aOaHYMm6Y9vhXcPr6eL9nwiHF+OXQCbQj3JHQG2nDa1RWEZacNHjzCDHFjIYXgTGPn/X1K5G2i+XYqVjWqAlhHbCn9GSjHwK2eXJJWks8gtoXQIDAQAB",
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
-  "permissions": ["activeTab", "storage", "scripting", "sidePanel"],
+  "permissions": ["activeTab", "storage", "scripting", "sidePanel", "alarms"],
   "side_panel": {
     "default_path": "sidepanel.html"
   },
